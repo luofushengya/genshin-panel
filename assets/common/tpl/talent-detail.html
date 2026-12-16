@@ -1,1 +1,66 @@
-e3tzZXQgZHMgPSAkZGF0YVswXSB8fCBmYWxzZSB9fQp7e3NldCB7X3Jlc19wYXRoLCBpY29uLGx2cyx0eXBlLGdhbWUsbWluTHYsbWF4THZ9ID0gJGRhdGFbMV19fQoKPGRpdiBjbGFzcz0idGFsZW50LWxpbmUiPgogIDxkaXYgY2xhc3M9InRhbGVudC1pY29uIj4KICAgIDxpbWcgc3JjPSJ7e19yZXNfcGF0aH19e3tpY29ufX0iLz4KICA8L2Rpdj4KICA8ZGl2IGNsYXNzPSJ0YWxlbnQtaW5mbyI+CiAgICA8ZGl2IGNsYXNzPSJ0YWxlbnQtbmFtZSI+e3tkcy5uYW1lfX08L2Rpdj4KICAgIDxkaXYgY2xhc3M9InRhbGVudC1kZXNjIj4KICAgICAge3tpZiBkcyAmJiBkcy5kZXNjfX0KICAgICAgICB7e2lmIGRzLmRlc2Muam9pbn19CiAgICAgICAgICB7e2VhY2ggZHMuZGVzYyBsaW5lIGlkeH19CiAgICAgICAgICAgIHt7QCBsaW5lfX0KICAgICAgICAgICAge3tpZiBpZHggPCBkcy5kZXNjLmxlbmd0aCAtIDEgJiYgISgobGluZS5zdGFydHNXaXRoKCc8aDM+JykgJiYgbGluZS5lbmRzV2l0aCgnPC9oMz4nKSkgfHwgKGxpbmUuc3RhcnRzV2l0aCgnPGk+JykgJiYgbGluZS5lbmRzV2l0aCgnPC9pPicpKSl9fQogICAgICAgICAgICAgIDxicj4KICAgICAgICAgICAge3svaWZ9fQogICAgICAgICAge3svZWFjaH19CiAgICAgICAge3tlbHNlfX0KICAgICAgICAgIHt7QCBkcy5kZXNjIH19CiAgICAgICAge3svaWZ9fQogICAgICB7ey9pZn19CiAgICA8L2Rpdj4KICA8L2Rpdj4KCiAge3tpZiBkcy50YWJsZXMgJiYgZHMudGFibGVzLmxlbmd0aCA+IDB9fQogIDxkaXYgY2xhc3M9InRhbGVudC1jb21tb24taW5mbyI+CiAgICB7e2VhY2ggZHMudGFibGVzIHRyfX0KICAgIHt7aWYgdHIuaXNTYW1lfX0KICAgIDxkaXY+CiAgICAgIDxzdHJvbmc+e3t0ci5uYW1lfX17e2lmIHRyLnVuaXR9fSh7e3RyLnVuaXR9fSl7ey9pZn19PC9zdHJvbmc+CiAgICAgIDxzcGFuPnt7dHIudmFsdWVzWzBdfX08L3NwYW4+CiAgICA8L2Rpdj4KICAgIHt7L2lmfX0KICAgIHt7L2VhY2h9fQogIDwvZGl2PgogIDx0YWJsZSBjbGFzcz0idGFsZW50LXRhYmxlIGNvbnQtdGFibGUiPgogICAgPHRyIGNsYXNzPSJ0ciI+CiAgICAgIDx0ZCBjbGFzcz0idGgiPjwvdGQ+CiAgICAgIHt7ZWFjaCBsdnMgbHYgaWR4fX0KICAgICAge3tpZiBpZHgrMSA+PSBtaW5MdiAmJiBpZHgrMSA8PSBtYXhMdiB9fQogICAgICA8dGQgY2xhc3M9InRoIGx2Ij57e2x2fX08L3RkPgogICAgICB7ey9pZn19CiAgICAgIHt7L2VhY2h9fQogICAgPC90cj4KICAgIHt7ZWFjaCBkcy50YWJsZXMgdHJ9fQogICAge3tpZiAhdHIuaXNTYW1lfX0KICAgIDx0ciBjbGFzcz0idHIiPgogICAgICA8dGQgY2xhc3M9InRoIHRhbGVudC1uYW1lIj4KICAgICAgICB7e3RyLm5hbWV9fQogICAgICAgIHt7aWYgdHIudW5pdH19CiAgICAgICAgPHNwYW4gY2xhc3M9InVuaXQiPih7e3RyLnVuaXR9fSk8L3NwYW4+CiAgICAgICAge3svaWZ9fQogICAgICA8L3RkPgoKICAgICAge3tlYWNoIHRyLnZhbHVlcyB2IGlkeH19CiAgICAgIHt7aWYgaWR4KzEgPj0gbWluTHYgJiYgaWR4KzEgPD0gbWF4THYgfX0KICAgICAgPHRkIGNsYXNzPSJ0ZCI+e3t2fX08L3RkPgogICAgICB7ey9pZn19CiAgICAgIHt7L2VhY2h9fQogICAgICB7ey9pZn19CiAgICA8L3RyPgogICAge3svZWFjaH19CiAgPC90YWJsZT4KICB7ey9pZn19CjwvZGl2Pgo=
+{{set ds = $data[0] || false }}
+{{set {_res_path, icon,lvs,type,game,minLv,maxLv} = $data[1]}}
+
+<div class="talent-line">
+  <div class="talent-icon">
+    <img src="{{_res_path}}{{icon}}"/>
+  </div>
+  <div class="talent-info">
+    <div class="talent-name">{{ds.name}}</div>
+    <div class="talent-desc">
+      {{if ds && ds.desc}}
+        {{if ds.desc.join}}
+          {{each ds.desc line idx}}
+            {{@ line}}
+            {{if idx < ds.desc.length - 1 && !((line.startsWith('<h3>') && line.endsWith('</h3>')) || (line.startsWith('<i>') && line.endsWith('</i>')))}}
+              <br>
+            {{/if}}
+          {{/each}}
+        {{else}}
+          {{@ ds.desc }}
+        {{/if}}
+      {{/if}}
+    </div>
+  </div>
+
+  {{if ds.tables && ds.tables.length > 0}}
+  <div class="talent-common-info">
+    {{each ds.tables tr}}
+    {{if tr.isSame}}
+    <div>
+      <strong>{{tr.name}}{{if tr.unit}}({{tr.unit}}){{/if}}</strong>
+      <span>{{tr.values[0]}}</span>
+    </div>
+    {{/if}}
+    {{/each}}
+  </div>
+  <table class="talent-table cont-table">
+    <tr class="tr">
+      <td class="th"></td>
+      {{each lvs lv idx}}
+      {{if idx+1 >= minLv && idx+1 <= maxLv }}
+      <td class="th lv">{{lv}}</td>
+      {{/if}}
+      {{/each}}
+    </tr>
+    {{each ds.tables tr}}
+    {{if !tr.isSame}}
+    <tr class="tr">
+      <td class="th talent-name">
+        {{tr.name}}
+        {{if tr.unit}}
+        <span class="unit">({{tr.unit}})</span>
+        {{/if}}
+      </td>
+
+      {{each tr.values v idx}}
+      {{if idx+1 >= minLv && idx+1 <= maxLv }}
+      <td class="td">{{v}}</td>
+      {{/if}}
+      {{/each}}
+      {{/if}}
+    </tr>
+    {{/each}}
+  </table>
+  {{/if}}
+</div>
