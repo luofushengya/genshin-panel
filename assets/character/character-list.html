@@ -1,1 +1,35 @@
-e3tleHRlbmQgZGVmYXVsdExheW91dH19Cgp7e2Jsb2NrICdjc3MnfX0KPGxpbmsgcmVsPSJzdHlsZXNoZWV0IiB0eXBlPSJ0ZXh0L2NzcyIgaHJlZj0ie3tfcmVzX3BhdGh9fS9zdGF0L2NvbW1vbi5jc3M/dj0xLjAiLz4KPGxpbmsgcmVsPSJzdHlsZXNoZWV0IiB0eXBlPSJ0ZXh0L2NzcyIgaHJlZj0ie3tfcmVzX3BhdGh9fS9jb21tb24vdHBsLmNzcz92PTEuMCIvPgo8bGluayByZWw9InN0eWxlc2hlZXQiIHR5cGU9InRleHQvY3NzIiBocmVmPSJ7e19yZXNfcGF0aH19L3N0YXQvYWJ5c3Mtc3VtbWFyeS5jc3M/dj0xLjAiLz4KPGxpbmsgcmVsPSJzdHlsZXNoZWV0IiB0eXBlPSJ0ZXh0L2NzcyIgaHJlZj0ie3tfcmVzX3BhdGh9fS9jaGFyYWN0ZXIvY2hhcmFjdGVyLWxpc3QuY3NzP3Y9MS4wIi8+Cnt7L2Jsb2NrfX0KCnt7YmxvY2sgJ21haW4nfX0KPGRpdiBjbGFzcz0iaGVhZC1ib3ggdHlwZSI+CiAgPGRpdiBjbGFzcz0idGl0bGUiPnt7cGFnZVRpdGxlfX08c3Bhbj7lhbF7e2F2YXRhcnMubGVuZ3RofX3lkI3op5LoibI8L3NwYW4+PC9kaXY+CiAgPGRpdiBjbGFzcz0idWlkIj5VSUQ6e3t1aWR9fTwvZGl2Pgo8L2Rpdj4KPGRpdiBjbGFzcz0iaW5mb19ib3giPgogIDxkaXYgY2xhc3M9ImNvbnQiPgogICAgPGRpdiBjbGFzcz0iY29udC10aXRsZSI+e3tmaWx0ZXJUaXRsZX19PHNwYW4+e3tmaWx0ZXJIaW50fX08L3NwYW4+PC9kaXY+CiAgICA8ZGl2IGNsYXNzPSJjb250LWJvZHkiPgogICAgICA8ZGl2IGNsYXNzPSJjaGFyLWdyaWQiPgogICAgICAgIHt7ZWFjaCBhdmF0YXJzIGF2YXRhciBpZHh9fQogICAgICAgIDwlIGluY2x1ZGUoX3RwbF9wYXRoKycvYXZhdGFyLWNhcmQuaHRtbCcsIFthdmF0YXIse19yZXNfcGF0aCwgY2FyZFR5cGU6J21pbmknfV0pICU+CiAgICAgICAge3svZWFjaH19CiAgICAgIDwvZGl2PgogICAgPC9kaXY+CiAgPC9kaXY+CiAgPGRpdiBjbGFzcz0iY29udCBhYnlzcy1ub3RpY2UiPgogICAgPGRpdiBjbGFzcz0iY29udC1ib2R5Ij4KICAgICAgPHVsIGNsYXNzPSJjb250LW1zZyI+CiAgICAgICAgPGxpPuavj+S4quinkuiJsuWxleekuuetiee6p+OAgeWRveW6p+OAgeWkqei1i+OAgeatpuWZqOS4juWco+mBl+eJqe+8m+WmgumcgOabtOaWsOivt+S9v+eUqCA8c3Ryb25nPiPmm7TmlrDpnaLmnb88L3N0cm9uZz4g5oiWIDxzdHJvbmc+I+e7g+W6pue7n+iuoTwvc3Ryb25nPuOAgjwvbGk+CiAgICAgICAgPGxpPuaVsOaNruabtOaWsOaXtumXtO+8mnt7dXBkYXRlVGV4dH19PC9saT4KICAgICAgPC91bD4KICAgIDwvZGl2PgogIDwvZGl2Pgo8L2Rpdj4Ke3svYmxvY2t9fQo=
+{{extend defaultLayout}}
+
+{{block 'css'}}
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/stat/common.css?v=1.0"/>
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/common/tpl.css?v=1.0"/>
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/stat/abyss-summary.css?v=1.0"/>
+<link rel="stylesheet" type="text/css" href="{{_res_path}}/character/character-list.css?v=1.0"/>
+{{/block}}
+
+{{block 'main'}}
+<div class="head-box type">
+  <div class="title">{{pageTitle}}<span>共{{avatars.length}}名角色</span></div>
+  <div class="uid">UID:{{uid}}</div>
+</div>
+<div class="info_box">
+  <div class="cont">
+    <div class="cont-title">{{filterTitle}}<span>{{filterHint}}</span></div>
+    <div class="cont-body">
+      <div class="char-grid">
+        {{each avatars avatar idx}}
+        <% include(_tpl_path+'/avatar-card.html', [avatar,{_res_path, cardType:'mini'}]) %>
+        {{/each}}
+      </div>
+    </div>
+  </div>
+  <div class="cont abyss-notice">
+    <div class="cont-body">
+      <ul class="cont-msg">
+        <li>每个角色展示等级、命座、天赋、武器与圣遗物；如需更新请使用 <strong>#更新面板</strong> 或 <strong>#练度统计</strong>。</li>
+        <li>数据更新时间：{{updateText}}</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{{/block}}

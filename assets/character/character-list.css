@@ -1,1 +1,9 @@
-LmNoYXItZ3JpZCB7CiAgZGlzcGxheTogZ3JpZDsKICBncmlkLXRlbXBsYXRlLWNvbHVtbnM6IHJlcGVhdCg4LCBtaW5tYXgoMCwgMWZyKSk7CiAganVzdGlmeS1pdGVtczogY2VudGVyOwp9CgouY2hhci1ncmlkIC5hdmF0YXItY2FyZCB7CiAgbWFyZ2luOiA0LjVweCAwOwp9Cg==
+.char-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  justify-items: center;
+}
+
+.char-grid .avatar-card {
+  margin: 4.5px 0;
+}

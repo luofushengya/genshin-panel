@@ -1,1 +1,106 @@
-Ym9keSwKLmNvbnRhaW5lciB7CiAgd2lkdGg6IDY2MHB4Owp9Ci5tYWluLXBpYyB7CiAgd2lkdGg6IDE1NDBweDsKICBoZWlnaHQ6IDU1MHB4OwogIG1hcmdpbi1sZWZ0OiAtNTk5LjVweDsKfQouY29udGFpbmVyID4gLmNvbnQgewogIG1hcmdpbi1sZWZ0OiAxNXB4Owp9Ci5iYXNpYyAuZGV0YWlsIC5jb250IHsKICBtYXJnaW46IDEwcHggMDsKfQouYmFzaWM6YWZ0ZXIgewogIGRpc3BsYXk6IG5vbmU7Cn0KLmFydGktc3RhdCB7CiAgd2lkdGg6IDEwMCU7CiAgbWFyZ2luLXJpZ2h0OiAwOwp9Ci5tYXJrLXRhYmxlIHsKICB0ZXh0LWFsaWduOiBjZW50ZXI7CiAgZm9udC1zaXplOiAxNHB4OwogIGxpbmUtaGVpZ2h0OiAyN3B4Owp9Ci5tYXJrLXRhYmxlIC50aGVhZCA+IGRpdiB7CiAgaGVpZ2h0OiAzNXB4OwogIGxpbmUtaGVpZ2h0OiAzNXB4OwogIHZlcnRpY2FsLWFsaWduOiBtaWRkbGU7Cn0KLm1hcmstdGFibGUgLnRoZWFkID4gZGl2LnRoIHsKICB3aWR0aDogMjAlOwp9Ci5tYXJrLXRhYmxlIC50aGVhZCA+IGRpdiAudGV4dCB7CiAgbGluZS1oZWlnaHQ6IDIzcHg7CiAgZGlzcGxheTogYmxvY2s7Cn0KLm1hcmstdGFibGUgLnRoZWFkID4gZGl2IC5kZXNjIHsKICBmb250LXNpemU6IDEycHg7CiAgZGlzcGxheTogYmxvY2s7CiAgbGluZS1oZWlnaHQ6IDE4cHg7Cn0KLm1hcmstdGFibGUgLnRoIHsKICBtaW4td2lkdGg6IGluaXRpYWw7CiAgcGFkZGluZy1yaWdodDogMDsKICB0ZXh0LWFsaWduOiBjZW50ZXI7Cn0KLm1hcmstdGFibGUgLnRkIHsKICBmb250LXdlaWdodDogbm9ybWFsOwp9Ci5jb250LW1zZyBsaSB7CiAgZm9udC1zaXplOiAxMnB4Owp9Ci5hcnRpLWljb24gewogIHdpZHRoOiAzMHB4Owp9Ci5hcnRpcyB7CiAgbWFyZ2luLXRvcDogLTI4MHB4OwogIHdpZHRoOiA2NTBweDsKICBwb3NpdGlvbjogcmVsYXRpdmU7CiAgei1pbmRleDogMjsKfQouYXJ0aXMgLm5vLWJnIHsKICBvcGFjaXR5OiAwOwp9Ci5hcnRpcyB1bC5kZXRhaWwuYXR0ci1kZXRhaWwgewogIGJvcmRlci1yYWRpdXM6IDA7Cn0KLmFydGlzIHVsLmRldGFpbCBsaSBzcGFuIHsKICB3aWR0aDogaW5pdGlhbDsKfQouYXJ0aXMgdWwuZGV0YWlsIGxpIHNwYW4udmFsIHsKICBwYWRkaW5nLXJpZ2h0OiA4cHg7Cn0KLmFydGlzIHVsLmRldGFpbCBsaSBzcGFuLm1hcmsgewogIHRleHQtYWxpZ246IHJpZ2h0OwogIHBhZGRpbmctbGVmdDogNXB4OwogIHBhZGRpbmctcmlnaHQ6IDZweDsKICBiYWNrZ3JvdW5kOiByZ2JhKDAsIDAsIDAsIDAuNCk7Cn0KLmFydGlzIHVsLmRldGFpbCBsaSBzcGFuLm1hcms6YWZ0ZXIgewogIGNvbnRlbnQ6ICLliIYiOwogIGZvbnQtc2l6ZTogMTJweDsKICBkaXNwbGF5OiBpbmxpbmUtYmxvY2s7CiAgdHJhbnNmb3JtOiBzY2FsZSgwLjgpOwogIG1hcmdpbi1yaWdodDogLTFweDsKfQouYXJ0aXMgLm1hcmstY2FsYyB7CiAgYmFja2dyb3VuZDogcmdiYSgwLCAwLCAwLCAwLjM1KTsKICBib3JkZXItcmFkaXVzOiAwIDAgNXB4IDVweDsKfQouYXJ0aXMgLm1hcmstY2FsYyBsaS5yZXN1bHQgewogIGJhY2tncm91bmQ6IHJnYmEoMCwgMCwgMCwgMC43KTsKICBoZWlnaHQ6IDMwcHg7CiAgbGluZS1oZWlnaHQ6IDMwcHg7Cn0KLmFydGlzIC5tYXJrLWNhbGMgbGkucmVzdWx0IC5tYXJrIHsKICBmb250LXNpemU6IDE4cHg7Cn0KLmFydGlzIC5pdGVtIHsKICBoZWlnaHQ6IGluaGVyaXQ7CiAgd2lkdGg6IDIwNXB4Owp9Ci8qIyBzb3VyY2VNYXBwaW5nVVJMPWFydGlzLW1hcmsuY3NzLm1hcCAqLw==
+body,
+.container {
+  width: 660px;
+}
+.main-pic {
+  width: 1540px;
+  height: 550px;
+  margin-left: -599.5px;
+}
+.container > .cont {
+  margin-left: 15px;
+}
+.basic .detail .cont {
+  margin: 10px 0;
+}
+.basic:after {
+  display: none;
+}
+.arti-stat {
+  width: 100%;
+  margin-right: 0;
+}
+.mark-table {
+  text-align: center;
+  font-size: 14px;
+  line-height: 27px;
+}
+.mark-table .thead > div {
+  height: 35px;
+  line-height: 35px;
+  vertical-align: middle;
+}
+.mark-table .thead > div.th {
+  width: 20%;
+}
+.mark-table .thead > div .text {
+  line-height: 23px;
+  display: block;
+}
+.mark-table .thead > div .desc {
+  font-size: 12px;
+  display: block;
+  line-height: 18px;
+}
+.mark-table .th {
+  min-width: initial;
+  padding-right: 0;
+  text-align: center;
+}
+.mark-table .td {
+  font-weight: normal;
+}
+.cont-msg li {
+  font-size: 12px;
+}
+.arti-icon {
+  width: 30px;
+}
+.artis {
+  margin-top: -280px;
+  width: 650px;
+  position: relative;
+  z-index: 2;
+}
+.artis .no-bg {
+  opacity: 0;
+}
+.artis ul.detail.attr-detail {
+  border-radius: 0;
+}
+.artis ul.detail li span {
+  width: initial;
+}
+.artis ul.detail li span.val {
+  padding-right: 8px;
+}
+.artis ul.detail li span.mark {
+  text-align: right;
+  padding-left: 5px;
+  padding-right: 6px;
+  background: rgba(0, 0, 0, 0.4);
+}
+.artis ul.detail li span.mark:after {
+  content: "分";
+  font-size: 12px;
+  display: inline-block;
+  transform: scale(0.8);
+  margin-right: -1px;
+}
+.artis .mark-calc {
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 0 0 5px 5px;
+}
+.artis .mark-calc li.result {
+  background: rgba(0, 0, 0, 0.7);
+  height: 30px;
+  line-height: 30px;
+}
+.artis .mark-calc li.result .mark {
+  font-size: 18px;
+}
+.artis .item {
+  height: inherit;
+  width: 205px;
+}
+/*# sourceMappingURL=artis-mark.css.map */

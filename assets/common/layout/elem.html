@@ -1,1 +1,22 @@
-PCFET0NUWVBFIGh0bWw+CjxodG1sIGxhbmc9InpoLWNuIj4KPGhlYWQ+CiAgPG1ldGEgY2hhcnNldD0idXRmLTgiPgogIDxtZXRhIG5hbWU9InZpZXdwb3J0IiBjb250ZW50PSJ3aWR0aD1kZXZpY2Utd2lkdGgiPgogIDxsaW5rIHJlbD0ic2hvcnRjdXQgaWNvbiIgaHJlZj0iIyIvPgogIDxsaW5rIHJlbD0icHJlbG9hZCIgaHJlZj0ie3tfbWlhb19wYXRofX1jb21tb24vZm9udC9IWVdILTY1Vy53b2ZmIiBhcz0iZm9udCIgdHlwZT0iZm9udC93b2ZmIj4KICA8bGluayByZWw9InByZWxvYWQiIGhyZWY9Int7X21pYW9fcGF0aH19Y29tbW9uL2ZvbnQvTlpCWi53b2ZmIiBhcz0iZm9udCIgdHlwZT0iZm9udC93b2ZmIj4KICA8bGluayByZWw9InByZWxvYWQiIGhyZWY9Int7X21pYW9fcGF0aH19Y29tbW9uL2ZvbnQvdHR0Z2JudW1iZXIud29mZiIgYXM9ImZvbnQiIHR5cGU9ImZvbnQvd29mZiI+CiAgPGxpbmsgcmVsPSJzdHlsZXNoZWV0IiB0eXBlPSJ0ZXh0L2NzcyIgaHJlZj0ie3tfbWlhb19wYXRofX1jb21tb24vY29tbW9uLmNzcyIvPgogIDx0aXRsZT5taWFvLXBsdWdpbjwvdGl0bGU+CiAge3tibG9jayAnY3NzJ319CiAge3svYmxvY2t9fQo8L2hlYWQ+Cnt7c2V0IGVsZW1DbHMgPSB754GrOidweXJvJyzlhrA6J2NyeW8nLOmjjjonYW5lbW8nLOmbtzonZWxlY3Rybycs6YeP5a2QOidxdWFudHVtJyzomZrmlbA6J2dlbycs54mp55CGOidzcicsIH1bZWxlbWVudHx8ZWxlbV0gfHwgZWxlbWVudCB8fCBlbGVtIHx8ICdoeWRybycgfX0KPGJvZHkgY2xhc3M9ImVsZW0te3tlbGVtQ2xzfX0ge3tkaXNwbGF5TW9kZSB8fCBtb2RlIHx8IGBkZWZhdWx0YH19LW1vZGUge3tib2R5Q2xhc3N9fSIge3tzeXMuc2NhbGV9fT4KPGRpdiBjbGFzcz0iY29udGFpbmVyIGVsZW0tYmciIGlkPSJjb250YWluZXIiPgogIHt7YmxvY2sgJ21haW4nfX17ey9ibG9ja319CiAgPGRpdiBjbGFzcz0iY29weXJpZ2h0Ij57e0Bjb3B5cmlnaHQgfHwgc3lzPy5jb3B5cmlnaHR9fTwvZGl2Pgo8L2Rpdj4KPC9ib2R5Pgo8L2h0bWw+Cg==
+<!DOCTYPE html>
+<html lang="zh-cn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <link rel="shortcut icon" href="#"/>
+  <link rel="preload" href="{{_miao_path}}common/font/HYWH-65W.woff" as="font" type="font/woff">
+  <link rel="preload" href="{{_miao_path}}common/font/NZBZ.woff" as="font" type="font/woff">
+  <link rel="preload" href="{{_miao_path}}common/font/tttgbnumber.woff" as="font" type="font/woff">
+  <link rel="stylesheet" type="text/css" href="{{_miao_path}}common/common.css"/>
+  <title>miao-plugin</title>
+  {{block 'css'}}
+  {{/block}}
+</head>
+{{set elemCls = {火:'pyro',冰:'cryo',风:'anemo',雷:'electro',量子:'quantum',虚数:'geo',物理:'sr', }[element||elem] || element || elem || 'hydro' }}
+<body class="elem-{{elemCls}} {{displayMode || mode || `default`}}-mode {{bodyClass}}" {{sys.scale}}>
+<div class="container elem-bg" id="container">
+  {{block 'main'}}{{/block}}
+  <div class="copyright">{{@copyright || sys?.copyright}}</div>
+</div>
+</body>
+</html>
