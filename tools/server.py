@@ -1,1 +1,57 @@
-IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMwojIOacrOWcsC/oh6rmnInmnI3liqHlmajov5DooYzvvJrpnZnmgIHnq5nngrkgKyBFbmthIOS7o+eQhu+8iOino+WGs+a1j+iniOWZqCBDT1JT77yJCmltcG9ydCBodHRwLnNlcnZlciwgdXJsbGliLnJlcXVlc3QsIHVybGxpYi5wYXJzZSwganNvbiwgdGltZSwgb3MsIHN5cwoKUk9PVCA9IG9zLnBhdGguZGlybmFtZShvcy5wYXRoLmFic3BhdGgoX19maWxlX18pKQpDQUNIRSA9IHt9ClRUTCA9IDE4MAoKY2xhc3MgSGFuZGxlcihodHRwLnNlcnZlci5TaW1wbGVIVFRQUmVxdWVzdEhhbmRsZXIpOgogICAgZGVmIF9faW5pdF9fKHNlbGYsICphcmdzLCAqKmt3YXJncyk6CiAgICAgICAgc3VwZXIoKS5fX2luaXRfXygqYXJncywgZGlyZWN0b3J5PVJPT1QsICoqa3dhcmdzKQoKICAgIGRlZiBsb2dfbWVzc2FnZShzZWxmLCBmbXQsICphcmdzKToKICAgICAgICBzeXMuc3RkZXJyLndyaXRlKCIlcyAtICVzXG4iICUgKHNlbGYuYWRkcmVzc19zdHJpbmcoKSwgZm10ICUgYXJncykpCgogICAgZGVmIGRvX0dFVChzZWxmKToKICAgICAgICBpZiBzZWxmLnBhdGguc3RhcnRzd2l0aCgnL2FwaS9lbmthJyk6CiAgICAgICAgICAgIHJldHVybiBzZWxmLmVua2EoKQogICAgICAgIHJldHVybiBzdXBlcigpLmRvX0dFVCgpCgogICAgZGVmIGVua2Eoc2VsZik6CiAgICAgICAgcXMgPSB1cmxsaWIucGFyc2UucGFyc2VfcXModXJsbGliLnBhcnNlLnVybHBhcnNlKHNlbGYucGF0aCkucXVlcnkpCiAgICAgICAgdWlkID0gKHFzLmdldCgndWlkJykgb3IgWycnXSlbMF0KICAgICAgICBpZiBub3QgKHVpZC5pc2RpZ2l0KCkgYW5kIGxlbih1aWQpID09IDkpOgogICAgICAgICAgICByZXR1cm4gc2VsZi5qc29uKDQwMCwgeydlcnJvcic6ICdpbnZhbGlkIHVpZCd9KQogICAgICAgIGhpdCA9IENBQ0hFLmdldCh1aWQpCiAgICAgICAgaWYgaGl0IGFuZCB0aW1lLnRpbWUoKSAtIGhpdFswXSA8IFRUTDoKICAgICAgICAgICAgcmV0dXJuIHNlbGYuanNvbigyMDAsIGhpdFsxXSkKICAgICAgICB1cmwgPSAnaHR0cHM6Ly9lbmthLm5ldHdvcmsvYXBpL3VpZC8lcycgJSB1aWQKICAgICAgICByZXEgPSB1cmxsaWIucmVxdWVzdC5SZXF1ZXN0KHVybCwgaGVhZGVycz17J1VzZXItQWdlbnQnOiAnZ2Vuc2hpbi1wYW5lbC13ZWIvMS4wJywgJ0FjY2VwdCc6ICdhcHBsaWNhdGlvbi9qc29uJ30pCiAgICAgICAgdHJ5OgogICAgICAgICAgICByYXcgPSB1cmxsaWIucmVxdWVzdC51cmxvcGVuKHJlcSwgdGltZW91dD0yMCkucmVhZCgpCiAgICAgICAgICAgIGRhdGEgPSBqc29uLmxvYWRzKHJhdy5kZWNvZGUoJ3V0Zi04JykpCiAgICAgICAgZXhjZXB0IEV4Y2VwdGlvbiBhcyBlOgogICAgICAgICAgICByZXR1cm4gc2VsZi5qc29uKDUwMiwgeydlcnJvcic6ICd1cHN0cmVhbSB1bmF2YWlsYWJsZScsICdkZXRhaWwnOiBzdHIoZSl9KQogICAgICAgIENBQ0hFW3VpZF0gPSAodGltZS50aW1lKCksIGRhdGEpCiAgICAgICAgcmV0dXJuIHNlbGYuanNvbigyMDAsIGRhdGEpCgogICAgZGVmIGpzb24oc2VsZiwgY29kZSwgcGF5bG9hZCk6CiAgICAgICAgYm9keSA9IGpzb24uZHVtcHMocGF5bG9hZCwgZW5zdXJlX2FzY2lpPUZhbHNlKS5lbmNvZGUoJ3V0Zi04JykKICAgICAgICBzZWxmLnNlbmRfcmVzcG9uc2UoY29kZSkKICAgICAgICBzZWxmLnNlbmRfaGVhZGVyKCdDb250ZW50LVR5cGUnLCAnYXBwbGljYXRpb24vanNvbjsgY2hhcnNldD11dGYtOCcpCiAgICAgICAgc2VsZi5zZW5kX2hlYWRlcignQWNjZXNzLUNvbnRyb2wtQWxsb3ctT3JpZ2luJywgJyonKQogICAgICAgIHNlbGYuc2VuZF9oZWFkZXIoJ0NhY2hlLUNvbnRyb2wnLCAnbm8tc3RvcmUnKQogICAgICAgIHNlbGYuc2VuZF9oZWFkZXIoJ0NvbnRlbnQtTGVuZ3RoJywgc3RyKGxlbihib2R5KSkpCiAgICAgICAgc2VsZi5lbmRfaGVhZGVycygpCiAgICAgICAgc2VsZi53ZmlsZS53cml0ZShib2R5KQoKCmNsYXNzIFRocmVhZGluZ1NlcnZlcihodHRwLnNlcnZlci5UaHJlYWRpbmdIVFRQU2VydmVyKToKICAgIGRhZW1vbl90aHJlYWRzID0gVHJ1ZQoKCmlmIF9fbmFtZV9fID09ICdfX21haW5fXyc6CiAgICBwb3J0ID0gaW50KG9zLmVudmlyb24uZ2V0KCdQT1JUJywgODg5OSkpCiAgICBwcmludCgnc2VydmluZyAlcyBvbiBodHRwOi8vMTI3LjAuMC4xOiVkJyAlIChST09ULCBwb3J0KSkKICAgIFRocmVhZGluZ1NlcnZlcigoJzAuMC4wLjAnLCBwb3J0KSwgSGFuZGxlcikuc2VydmVfZm9yZXZlcigpCg==
+#!/usr/bin/env python3
+# 本地/自有服务器运行：静态站点 + Enka 代理（解决浏览器 CORS）
+import http.server, urllib.request, urllib.parse, json, time, os, sys
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+CACHE = {}
+TTL = 180
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=ROOT, **kwargs)
+
+    def log_message(self, fmt, *args):
+        sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
+
+    def do_GET(self):
+        if self.path.startswith('/api/enka'):
+            return self.enka()
+        return super().do_GET()
+
+    def enka(self):
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        uid = (qs.get('uid') or [''])[0]
+        if not (uid.isdigit() and len(uid) == 9):
+            return self.json(400, {'error': 'invalid uid'})
+        hit = CACHE.get(uid)
+        if hit and time.time() - hit[0] < TTL:
+            return self.json(200, hit[1])
+        url = 'https://enka.network/api/uid/%s' % uid
+        req = urllib.request.Request(url, headers={'User-Agent': 'genshin-panel-web/1.0', 'Accept': 'application/json'})
+        try:
+            raw = urllib.request.urlopen(req, timeout=20).read()
+            data = json.loads(raw.decode('utf-8'))
+        except Exception as e:
+            return self.json(502, {'error': 'upstream unavailable', 'detail': str(e)})
+        CACHE[uid] = (time.time(), data)
+        return self.json(200, data)
+
+    def json(self, code, payload):
+        body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class ThreadingServer(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+
+if __name__ == '__main__':
+    port = int(os.environ.get('PORT', 8899))
+    print('serving %s on http://127.0.0.1:%d' % (ROOT, port))
+    ThreadingServer(('0.0.0.0', port), Handler).serve_forever()

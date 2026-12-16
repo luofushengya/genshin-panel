@@ -1,1 +1,28 @@
-Ly8gQ2xvdWRmbGFyZSBXb3JrZXLvvJpFbmthIOmdouadv+S7o+eQhu+8iOe7memdmeaAgeaJmOeuoeeahOermeeCueaPkOS+m+WPr+eUqOeahCBVSUQg5p+l6K+i6YCa6YGT77yJCi8vIOmDqOe9su+8mldvcmtlcnMgLT4g5Yib5bu6IFdvcmtlciAtPiDnspjotLTmnKzmlofku7YgLT4g6YOo572y77yM5b6X5YiwIGh0dHBzOi8vPG5hbWU+LjxhY2NvdW50Pi53b3JrZXJzLmRldgovLyDnhLblkI7orr/pl67nq5nngrnml7bpmYTliqAgP3Byb3h5PWh0dHBzOi8vPG5hbWU+LjxhY2NvdW50Pi53b3JrZXJzLmRldi8/dWlkPXt1aWR9Ci8vIOS+i++8mmh0dHBzOi8v5L2g55qE56uZ54K5Lz9wcm94eT1odHRwczovL2Vua2EtcHJveHkuZXhhbXBsZS53b3JrZXJzLmRldi8/dWlkPXt1aWR9CmV4cG9ydCBkZWZhdWx0IHsKICBhc3luYyBmZXRjaCAocmVxdWVzdCkgewogICAgY29uc3QgdXJsID0gbmV3IFVSTChyZXF1ZXN0LnVybCkKICAgIGNvbnN0IHVpZCA9ICh1cmwuc2VhcmNoUGFyYW1zLmdldCgndWlkJykgfHwgJycpLnRyaW0oKQogICAgY29uc3QgY29ycyA9IHsgJ0FjY2Vzcy1Db250cm9sLUFsbG93LU9yaWdpbic6ICcqJywgJ0FjY2Vzcy1Db250cm9sLUFsbG93LU1ldGhvZHMnOiAnR0VULCBPUFRJT05TJyB9CiAgICBpZiAocmVxdWVzdC5tZXRob2QgPT09ICdPUFRJT05TJykgcmV0dXJuIG5ldyBSZXNwb25zZShudWxsLCB7IGhlYWRlcnM6IGNvcnMgfSkKICAgIGlmICghL15cZHs5fSQvLnRlc3QodWlkKSkgewogICAgICByZXR1cm4gbmV3IFJlc3BvbnNlKEpTT04uc3RyaW5naWZ5KHsgZXJyb3I6ICdpbnZhbGlkIHVpZCcgfSksIHsgc3RhdHVzOiA0MDAsIGhlYWRlcnM6IHsgJ0NvbnRlbnQtVHlwZSc6ICdhcHBsaWNhdGlvbi9qc29uJywgLi4uY29ycyB9IH0pCiAgICB9CiAgICBjb25zdCBjYWNoZSA9IGNhY2hlcy5kZWZhdWx0CiAgICBjb25zdCBrZXkgPSBuZXcgUmVxdWVzdCh1cmwudG9TdHJpbmcoKSwgeyBtZXRob2Q6ICdHRVQnIH0pCiAgICBsZXQgcmVzID0gYXdhaXQgY2FjaGUubWF0Y2goa2V5KQogICAgaWYgKCFyZXMpIHsKICAgICAgY29uc3QgdXBzdHJlYW0gPSBhd2FpdCBmZXRjaChgaHR0cHM6Ly9lbmthLm5ldHdvcmsvYXBpL3VpZC8ke3VpZH1gLCB7IGhlYWRlcnM6IHsgJ1VzZXItQWdlbnQnOiAnZ2Vuc2hpbi1wYW5lbC13ZWIvMS4wJyB9IH0pCiAgICAgIGNvbnN0IGJvZHkgPSBhd2FpdCB1cHN0cmVhbS50ZXh0KCkKICAgICAgcmVzID0gbmV3IFJlc3BvbnNlKGJvZHksIHsKICAgICAgICBzdGF0dXM6IHVwc3RyZWFtLnN0YXR1cywKICAgICAgICBoZWFkZXJzOiB7ICdDb250ZW50LVR5cGUnOiAnYXBwbGljYXRpb24vanNvbjsgY2hhcnNldD11dGYtOCcsICdDYWNoZS1Db250cm9sJzogJ3B1YmxpYywgbWF4LWFnZT0xODAnLCAuLi5jb3JzIH0KICAgICAgfSkKICAgICAgaWYgKHVwc3RyZWFtLm9rKSBhd2FpdCBjYWNoZS5wdXQoa2V5LCByZXMuY2xvbmUoKSkKICAgIH0KICAgIHJldHVybiByZXMKICB9Cn0K
+// Cloudflare Worker：Enka 面板代理（给静态托管的站点提供可用的 UID 查询通道）
+// 部署：Workers -> 创建 Worker -> 粘贴本文件 -> 部署，得到 https://<name>.<account>.workers.dev
+// 然后访问站点时附加 ?proxy=https://<name>.<account>.workers.dev/?uid={uid}
+// 例：https://你的站点/?proxy=https://enka-proxy.example.workers.dev/?uid={uid}
+export default {
+  async fetch (request) {
+    const url = new URL(request.url)
+    const uid = (url.searchParams.get('uid') || '').trim()
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS' }
+    if (request.method === 'OPTIONS') return new Response(null, { headers: cors })
+    if (!/^\d{9}$/.test(uid)) {
+      return new Response(JSON.stringify({ error: 'invalid uid' }), { status: 400, headers: { 'Content-Type': 'application/json', ...cors } })
+    }
+    const cache = caches.default
+    const key = new Request(url.toString(), { method: 'GET' })
+    let res = await cache.match(key)
+    if (!res) {
+      const upstream = await fetch(`https://enka.network/api/uid/${uid}`, { headers: { 'User-Agent': 'genshin-panel-web/1.0' } })
+      const body = await upstream.text()
+      res = new Response(body, {
+        status: upstream.status,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=180', ...cors }
+      })
+      if (upstream.ok) await cache.put(key, res.clone())
+    }
+    return res
+  }
+}
