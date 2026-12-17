@@ -181,6 +181,8 @@ async function queryUid (uid = ($('#uid-input').value || '').trim()) {
   setStatus('busy', '正在拉取面板…')
   try {
     const payload = await fetchEnka(uid)
+    // 先记住 uid：后面 parsePlayer -> scoreEntry 拼 lolomi 伤害图链接时要用到
+    state.uid = uid
     const parsed = parsePlayer(payload)
     if (!parsed.entries.length) {
       setStatus('err', '没有可读角色')
@@ -210,7 +212,7 @@ function parsePlayer (payload) {
   const entries = []
   ;(payload.avatarInfoList || []).forEach((av) => {
     const e = parseAvatar(av)
-    if (e) entries.push(e)
+    if (e) { e.uid = payload.uid || ''; entries.push(e) }
   })
   entries.forEach(scoreEntry)
   entries.sort((a, b) => (b.total || 0) - (a.total || 0))
@@ -486,7 +488,7 @@ function buildProfileExtras (e, profile) {
     desc: wDesc ? { desc: wDesc.desc || '', affixTitle: wDesc.affixTitle || '', affixText: wDesc.affixText || '' } : {}
   })
   // 伤害计算图：走 enka-proxy 的 /lolomi 路由（lolomi.cn 只允许自家 Referer）
-  const uid = String(state.uid || '').trim()
+  const uid = String(state.uid || e.uid || '').trim()
   if (/^\d{9}$/.test(uid) && w.name) {
     e.dmgImage = `https://enka-proxy.luofushengya.workers.dev/lolomi?uid=${uid}&char=${encodeURIComponent(c.name)}&view=` + encodeURIComponent('伤害')
   }
