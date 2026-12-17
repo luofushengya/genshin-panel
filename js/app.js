@@ -102,12 +102,23 @@ function toast (msg, isErr = false) {
 }
 
 /* ---------------- UID 查询 ---------------- */
+function buildProxyUrl (tpl, uid) {
+  let v = String(tpl || '').trim()
+  if (!v) return ''
+  if (v.includes('{uid}')) return v.replace(/\{uid\}/g, uid)
+  if (v.includes('@uid')) return v.replace(/@uid/g, uid)
+  // 没写占位符：已有 uid= 参数就替换，否则在末尾补一个
+  if (/([?&])uid=/.test(v)) return v.replace(/([?&])uid=[^&]*/, `$1uid=${uid}`)
+  return v + (v.includes('?') ? '&' : '?') + 'uid=' + uid
+}
+
 function proxyUrls (uid) {
   const enka = `https://enka.network/api/uid/${uid}`
   const custom = customProxy()
+  const built = custom ? buildProxyUrl(custom, uid) : ''
   return [
     `api/enka?uid=${uid}`,
-    ...(custom ? [custom.replace('{uid}', uid)] : []),
+    ...(built ? [built] : []),
     enka,
     `https://api.allorigins.win/raw?url=${encodeURIComponent(enka)}`,
     `https://cors.eu.org/${enka}`,
@@ -743,10 +754,10 @@ function bindProxyDialog () {
     tip.textContent = '正在测试…'
     const uid = ($('#uid-input').value || '').trim() || '209668948'
     try {
-      const res = await fetch(v.replace('{uid}', uid), { cache: 'no-store' })
+      const res = await fetch(buildProxyUrl(v, uid), { cache: 'no-store' })
       const json = await res.json()
       const n = (json.avatarInfoList || []).length
-      tip.textContent = res.ok ? `连通正常，返回 ${n} 个角色` : `返回状态 ${res.status}`
+      tip.textContent = res.ok ? `连通正常，返回 ${n} 个角色` : `返回状态 ${res.status}（${(json.error || '')}）`
     } catch (e) {
       tip.textContent = '测试失败：' + e.message + '（可先保存，稍后再试）'
     }
