@@ -394,6 +394,15 @@
     </div>
     {{/if}}
   </div>
+  <!-- 【 伤害计算图（lolomi.cn 面板图，走 Worker 代理）】 -->
+  {{if mode === 'profile' && dmgImage}}
+  <div class="dmg-cont dmg-lolomi cont">
+    <div class="cont-title">伤害计算<span class="not-dmg-mode dmg-desc">数据来源 lolomi.cn</span></div>
+    <a class="dmg-lolomi-link" href="https://lolomi.cn/" target="_blank" rel="noopener">
+      <img class="dmg-lolomi-img" src="{{dmgImage}}" alt="伤害计算" crossorigin="anonymous" loading="eager">
+    </a>
+  </div>
+  {{/if}}
 </div>
 
 {{/block}}

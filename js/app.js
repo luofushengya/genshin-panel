@@ -41,21 +41,22 @@ const PROP_MAP = {
 }
 const EQUIP_POS = { EQUIP_BRACER: 1, EQUIP_NECKLACE: 2, EQUIP_SHOES: 3, EQUIP_RING: 4, EQUIP_DRESS: 5 }
 
-const DATA = { chars: {}, artifact: { sets: {}, parts: {} }, arti: null, weapons: {}, artiSetId: {}, charMeta: {} }
+const DATA = { chars: {}, artifact: { sets: {}, parts: {} }, arti: null, weapons: {}, artiSetId: {}, charMeta: {}, weaponDesc: {} }
 const state = { uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, tplProfile: null, view: 'score', busy: false }
 
 /* ---------------- 启动 ---------------- */
 async function boot () {
   try {
-    const [chars, artifact, arti, weapons, artiSetId, charMeta] = await Promise.all([
+    const [chars, artifact, arti, weapons, artiSetId, charMeta, weaponDesc] = await Promise.all([
       fetch('data/chars.json').then((r) => r.json()),
       fetch('data/artifact.json').then((r) => r.json()),
       fetch('data/arti-meta.json').then((r) => r.json()),
       fetch('data/weapons.json').then((r) => r.json()).catch(() => ({})),
       fetch('data/arti-setid.json').then((r) => r.json()).catch(() => ({})),
-      fetch('data/char-meta.json').then((r) => r.json()).catch(() => ({}))
+      fetch('data/char-meta.json').then((r) => r.json()).catch(() => ({})),
+      fetch('data/weapon-desc.json').then((r) => r.json()).catch(() => ({}))
     ])
-    Object.assign(DATA, { chars, artifact, arti, weapons, artiSetId, charMeta })
+    Object.assign(DATA, { chars, artifact, arti, weapons, artiSetId, charMeta, weaponDesc })
     globalThis.__MIAO_DATA__ = { arti, artifact }
     state.tpl = await loadTemplate()
     state.tplProfile = await loadProfileTemplate()
@@ -343,7 +344,29 @@ function buildProfile (e) {
       const sets = artis.getSetData().abbrs || []
       return check.split(',').some((s) => sets.includes(s))
     },
-    hasArtis () { return Object.keys(artisMap).length > 0 }
+    hasArtis () { return Object.keys(artisMap).length > 0 },
+    // 汇总所有圣遗物副词条（按 key 累加），供综合面板右侧「词条统计」使用
+    getAllAttr () {
+      const sum = {}
+      const order = []
+      for (let i = 1; i <= 5; i++) {
+        const a = artisMap[i]
+        if (!a || !a.attrs) continue
+        a.attrs.forEach((s) => {
+          if (!s.key) return
+          if (!sum[s.key]) { sum[s.key] = 0; order.push(s.key) }
+          sum[s.key] += Number(s.value) || 0
+        })
+      }
+      // 按加权分从高到低排序，重要的词条跑前面
+      let attrCfg = null
+      try { attrCfg = MiaoCore.ArtisMarkCfg.getCfg(artis._profile).attrs || null } catch (e) { /* ignore */ }
+      const ret = order.map((key) => MiaoCore.ArtisMark.formatArti({ key, value: sum[key] }, attrCfg, false, 'gs'))
+        .filter((x) => x && x.key && x.value)
+      // 按加权分从高到低排序，重要的词条跑前面
+      ret.sort((x, y) => (Number(y._mark) || 0) - (Number(x._mark) || 0))
+      return ret
+    }
   }
   const profile = {
     isProfile: true, isGs: true, game: 'gs',
@@ -361,6 +384,7 @@ function buildProfile (e) {
     hasData: true
   }
   profile.getArtisMark = () => MiaoCore.ArtisMark.getMarkDetail(profile, true)
+  artis._profile = profile
   return profile
 }
 
@@ -447,6 +471,8 @@ function buildProfileExtras (e, profile) {
     wattrs[k] = PCT_W[k] ? (v).toFixed(1) + '%' : int(v)
   })
   if (!wattrs.atkBase) wattrs.atkBase = ''
+  // 武器简介（来自 data/weapon-desc.json）：一句话描述 + 技能名 + 技能文案
+  const wDesc = (DATA.weaponDesc || {})[w.name] || null
   profile.weapon = Object.assign({}, profile.weapon, {
     name: w.name || '',
     sName: w.name || '',
@@ -456,8 +482,14 @@ function buildProfileExtras (e, profile) {
     leve: w.level || 90,
     level: w.level || 90,
     affix: w.affix || 1,
-    attrs: wattrs
+    attrs: wattrs,
+    desc: wDesc ? { desc: wDesc.desc || '', affixTitle: wDesc.affixTitle || '', affixText: wDesc.affixText || '' } : {}
   })
+  // 伤害计算图：走 enka-proxy 的 /lolomi 路由（lolomi.cn 只允许自家 Referer）
+  const uid = String(state.uid || '').trim()
+  if (/^\d{9}$/.test(uid) && w.name) {
+    e.dmgImage = `https://enka-proxy.luofushengya.workers.dev/lolomi?uid=${uid}&char=${encodeURIComponent(c.name)}&view=` + encodeURIComponent('伤害')
+  }
   return profile
 }
 
@@ -466,6 +498,11 @@ function scoreEntry (e) {
     const profile = buildProfile(e)
     const cfg = MiaoCore.ArtisMarkCfg.getCfg(profile)
     const detail = profile.getArtisMark()
+    // 词条统计（综合面板右侧）：汇总五件圣遗物副属性，补满 9 格保证排版整齐
+    let allAttr = profile.artis.getAllAttr() || []
+    allAttr = allAttr.slice(0, 9)
+    for (let i = allAttr.length; i < 9; i++) allAttr[i] = {}
+    detail.allAttr = allAttr
     e.profile = profile
     buildProfileExtras(e, profile)
     e.cfg = cfg
@@ -603,6 +640,7 @@ function renderCurrentView (e) {
       attrMap: DATA.arti.attrMap,
       charCfg: e.cfg,
       dmgCalc: {},
+      dmgImage: e.dmgImage || '',
       sys: { scale: 'style="transform:scale(1.4545);transform-origin:0 0;width:660px"' },
       copyright: 'Powered by miao-plugin · Yunzai-Bot · yenai-plugin'
     }

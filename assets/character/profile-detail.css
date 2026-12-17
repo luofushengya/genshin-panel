@@ -1190,3 +1190,20 @@ body {
   font-size: 12px;
 }
 /*# sourceMappingURL=profile-detail.css.map */
+
+/* ---- lolomi 伤害计算图 ---- */
+.dmg-lolomi .cont-title .not-dmg-mode {
+  float: right;
+  font-size: 12px;
+  color: #aaa;
+  font-weight: normal;
+}
+.dmg-lolomi-link {
+  display: block;
+}
+.dmg-lolomi-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0 0 10px 10px;
+}
