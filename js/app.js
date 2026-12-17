@@ -227,7 +227,9 @@ function parseAvatar (av) {
   const entry = {
     char: info,
     level: Number((prop['4001'] && prop['4001'].val) || 90),
-    cons: Number((prop['1002'] && prop['1002'].val) || 0),
+    // 命座数 = 已解锁命座列表长度；propMap['1002'] 是「突破等级」(0-6)，不是命座，
+    // 之前误用它会把所有人当成满命，伤害表和命座 buff 全错。
+    cons: (av.talentIdList || []).length,
     mastery: Number((av.fightPropMap && av.fightPropMap['28']) || 0),
     skillDepotId: Number(av.skillDepotId || 0),
     fightPropMap: av.fightPropMap || {},
