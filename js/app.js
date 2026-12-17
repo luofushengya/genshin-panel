@@ -41,22 +41,24 @@ const PROP_MAP = {
 }
 const EQUIP_POS = { EQUIP_BRACER: 1, EQUIP_NECKLACE: 2, EQUIP_SHOES: 3, EQUIP_RING: 4, EQUIP_DRESS: 5 }
 
-const DATA = { chars: {}, artifact: { sets: {}, parts: {} }, arti: null, weapons: {}, artiSetId: {} }
-const state = { uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, busy: false }
+const DATA = { chars: {}, artifact: { sets: {}, parts: {} }, arti: null, weapons: {}, artiSetId: {}, charMeta: {} }
+const state = { uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, tplProfile: null, view: 'score', busy: false }
 
 /* ---------------- 启动 ---------------- */
 async function boot () {
   try {
-    const [chars, artifact, arti, weapons, artiSetId] = await Promise.all([
+    const [chars, artifact, arti, weapons, artiSetId, charMeta] = await Promise.all([
       fetch('data/chars.json').then((r) => r.json()),
       fetch('data/artifact.json').then((r) => r.json()),
       fetch('data/arti-meta.json').then((r) => r.json()),
       fetch('data/weapons.json').then((r) => r.json()).catch(() => ({})),
-      fetch('data/arti-setid.json').then((r) => r.json()).catch(() => ({}))
+      fetch('data/arti-setid.json').then((r) => r.json()).catch(() => ({})),
+      fetch('data/char-meta.json').then((r) => r.json()).catch(() => ({}))
     ])
-    Object.assign(DATA, { chars, artifact, arti, weapons, artiSetId })
+    Object.assign(DATA, { chars, artifact, arti, weapons, artiSetId, charMeta })
     globalThis.__MIAO_DATA__ = { arti, artifact }
     state.tpl = await loadTemplate()
+    state.tplProfile = await loadProfileTemplate()
     buildManualForms()
     bindEvent()
     renderCodex()
@@ -75,6 +77,22 @@ async function loadTemplate () {
   const [layout, tpl] = await Promise.all([
     fetch('assets/common/layout/elem.html').then((r) => r.text()),
     fetch('assets/character/artis-mark.html').then((r) => r.text())
+  ])
+  const cssStart = tpl.indexOf("{{block 'css'}}")
+  const cssEnd = tpl.indexOf('{{/block}}', cssStart)
+  const css = tpl.slice(cssStart + "{{block 'css'}}".length, cssEnd)
+  const mainStart = tpl.indexOf("{{block 'main'}}")
+  const mainEnd = tpl.lastIndexOf('{{/block}}')
+  const main = tpl.slice(mainStart + "{{block 'main'}}".length, mainEnd)
+  return layout
+    .replace(/\{\{block 'css'\}\}[\s\S]*?\{\{\/block\}\}/, css)
+    .replace("{{block 'main'}}{{/block}}", main)
+}
+
+async function loadProfileTemplate () {
+  const [layout, tpl] = await Promise.all([
+    fetch('assets/common/layout/elem.html').then((r) => r.text()),
+    fetch('assets/character/profile-detail.html').then((r) => r.text())
   ])
   const cssStart = tpl.indexOf("{{block 'css'}}")
   const cssEnd = tpl.indexOf('{{/block}}', cssStart)
@@ -208,6 +226,9 @@ function parseAvatar (av) {
     level: Number((prop['4001'] && prop['4001'].val) || 90),
     cons: Number((prop['1002'] && prop['1002'].val) || 0),
     mastery: Number((av.fightPropMap && av.fightPropMap['28']) || 0),
+    fightPropMap: av.fightPropMap || {},
+    skillLevelMap: av.skillLevelMap || {},
+    talentIdList: av.talentIdList || [],
     weapon: { name: '', affix: 1 },
     artis: {},
     source: 'enka'
@@ -221,7 +242,15 @@ function parseAvatar (av) {
       const w = DATA.weapons[eq.itemId]
       const affixMap = (eq.weapon && eq.weapon.affixMap) || {}
       const refine = Math.max(0, ...Object.values(affixMap), 0) + 1
-      entry.weapon = { name: (w && w.name) || '', affix: Math.min(5, refine) }
+      const wStats = flat.weaponStats || []
+      entry.weapon = {
+        name: (w && w.name) || '',
+        type: (w && w.type) || info.weapon || '',
+        star: (w && w.star) || flat.rankLevel || 4,
+        affix: Math.min(5, refine),
+        level: Number((eq.weapon && eq.weapon.level) || 90),
+        weaponStats: wStats
+      }
     }
   })
   return entry
@@ -324,6 +353,8 @@ function buildProfile (e) {
     attr: { mastery: e.mastery || 0 },
     artis,
     displayName: c.name,
+    name: c.name,
+    abbr: c.abbr || c.name,
     costume: '',
     costumeSplash: `meta-gs/character/${c.name}/imgs/splash.webp`,
     imgs: { splash: `meta-gs/character/${c.name}/imgs/splash.webp` },
@@ -333,12 +364,110 @@ function buildProfile (e) {
   return profile
 }
 
+function buildProfileExtras (e, profile) {
+  const c = e.char
+  const fp = e.fightPropMap || {}
+  const num = (k, d = 0) => { const v = Number(fp[k]); return isFinite(v) ? v : d }
+  const pct = (v) => (v * 100).toFixed(1) + '%'
+  const int = (v) => Math.round(v).toLocaleString('en-US')
+  // 本套数据：1/4/7 = 基础生命/攻击/防御，2000/2001/2002 = 最终值
+  // 兼容标准 Enka：无 2000 时退回 4/5/6 作为最终值
+  const elemKeyMap = { pyro: '40', electro: '41', hydro: '42', dendro: '43', anemo: '44', geo: '45', cryo: '46' }
+  const hasFinal = fp['2000'] != null
+  const hpFinal = hasFinal ? num('2000') : num('4')
+  const atkFinal = hasFinal ? num('2001') : num('5')
+  const defFinal = hasFinal ? num('2002') : num('6')
+  const hpBase = num('1') || num('2000')
+  const atkBase = num('4') || num('2001')
+  const defBase = num('7') || num('2002')
+  const elemPct = num(elemKeyMap[c.elem] || '40')
+  const attr = {
+    hp: { v: int(hpFinal), base: int(hpBase), plus: int(Math.max(0, hpFinal - hpBase)) },
+    atk: { v: int(atkFinal), base: int(atkBase), plus: int(Math.max(0, atkFinal - atkBase)) },
+    def: { v: int(defFinal), base: int(defBase), plus: int(Math.max(0, defFinal - defBase)) },
+    mastery: { v: int(num('28')), base: '0', plus: int(num('28')) },
+    cpct: { v: pct(num('20')), base: '5.0%', plus: pct(Math.max(0, num('20') - 0.05)) },
+    cdmg: { v: pct(num('22')), base: '50.0%', plus: pct(Math.max(0, num('22') - 0.5)) },
+    recharge: { v: pct(num('23')), base: '100.0%', plus: pct(Math.max(0, num('23') - 1)) },
+    dmg: { v: pct(elemPct), base: '0.0%', plus: pct(elemPct) }
+  }
+  profile.attr = { mastery: e.mastery || 0 }
+  for (const k in attr) {
+    profile.attr[k] = attr[k].v
+    profile.attr[k + 'Base'] = attr[k].base
+    profile.attr[k + 'Plus'] = attr[k].plus
+  }
+  // 天赋图标 + 等级：用 talentId 映射 skillLevelMap，用 talentCons 决定 e/q 图标
+  const cm = DATA.charMeta[c.name] || {}
+  const talentId = cm.talentId || {}
+  const talentCons = cm.talentCons || {}
+  const lvByType = { a: 1, e: 1, q: 1 }
+  for (const sid in talentId) {
+    const t = talentId[sid]
+    const lv = Number(e.skillLevelMap && e.skillLevelMap[sid])
+    if (t && lv) lvByType[t] = lv
+  }
+  const imgDir = `meta-gs/character/${c.name}/icons/`
+  const talentImg = (type, fallback) => {
+    const cons = Number(talentCons[type]) || 0
+    if (cons > 0) return `${imgDir}cons-${cons}.webp`
+    return `${imgDir}${fallback}`
+  }
+  profile.imgs = Object.assign({}, profile.imgs, {
+    a: 'common/item/atk-' + (c.weapon || 'sword') + '.webp',
+    e: talentImg('e', 'talent-e.webp'),
+    q: talentImg('q', 'talent-q.webp')
+  })
+  for (let i = 1; i <= 6; i++) profile.imgs['cons' + i] = `${imgDir}cons-${i}.webp`
+  profile.talent = {
+    a: { level: lvByType.a, original: lvByType.a },
+    e: { level: lvByType.e, original: lvByType.e },
+    q: { level: lvByType.q, original: lvByType.q }
+  }
+  // 武器：图标 + 主词条（对照 miao-profile 的 weapon.attrs 键名）
+  const w = e.weapon || {}
+  const wIcon = w.name ? `meta-gs/weapon/${w.type}/${w.name}/icon.webp` : ''
+  const WKEY = {
+    FIGHT_PROP_BASE_ATTACK: 'atkBase',
+    FIGHT_PROP_ATTACK_PERCENT: 'atkPct', FIGHT_PROP_HP_PERCENT: 'hpPct', FIGHT_PROP_DEFENSE_PERCENT: 'defPct',
+    FIGHT_PROP_ATTACK: 'atk', FIGHT_PROP_HP: 'hp', FIGHT_PROP_DEFENSE: 'def',
+    FIGHT_PROP_ELEMENT_MASTERY: 'mastery', FIGHT_PROP_CHARGE_EFFICIENCY: 'recharge',
+    FIGHT_PROP_CRITICAL: 'cpct', FIGHT_PROP_CRITICAL_HURT: 'cdmg',
+    FIGHT_PROP_HEAL_ADD: 'heal', FIGHT_PROP_PHYSICAL_ADD_HURT: 'phy',
+    FIGHT_PROP_FIRE_ADD_HURT: 'dmg', FIGHT_PROP_WATER_ADD_HURT: 'dmg',
+    FIGHT_PROP_WIND_ADD_HURT: 'dmg', FIGHT_PROP_ELEC_ADD_HURT: 'dmg',
+    FIGHT_PROP_GRASS_ADD_HURT: 'dmg', FIGHT_PROP_ICE_ADD_HURT: 'dmg', FIGHT_PROP_ROCK_ADD_HURT: 'dmg'
+  }
+  const PCT_W = { atkPct: 1, hpPct: 1, defPct: 1, cpct: 1, cdmg: 1, recharge: 1, heal: 1, phy: 1, dmg: 1 }
+  const wattrs = {}
+  ;(w.weaponStats || []).forEach((s) => {
+    const k = WKEY[s.appendPropId]
+    if (!k) return
+    const v = Number(s.statValue) || 0
+    wattrs[k] = PCT_W[k] ? (v).toFixed(1) + '%' : int(v)
+  })
+  if (!wattrs.atkBase) wattrs.atkBase = ''
+  profile.weapon = Object.assign({}, profile.weapon, {
+    name: w.name || '',
+    sName: w.name || '',
+    img: wIcon,
+    splash: wIcon,
+    star: w.star || 4,
+    leve: w.level || 90,
+    level: w.level || 90,
+    affix: w.affix || 1,
+    attrs: wattrs
+  })
+  return profile
+}
+
 function scoreEntry (e) {
   try {
     const profile = buildProfile(e)
     const cfg = MiaoCore.ArtisMarkCfg.getCfg(profile)
     const detail = profile.getArtisMark()
     e.profile = profile
+    buildProfileExtras(e, profile)
     e.cfg = cfg
     e.detail = detail
     e.total = detail.mark
@@ -439,40 +568,47 @@ function selectEntry (name) {
   renderScoreImage(e)
 }
 
-/* ---------------- 评分图渲染 ---------------- */
+/* ---------------- 面板渲染 ---------------- */
 let rafId = 0
-function renderScoreImage (e) {
+function renderCurrentView (e) {
   cancelAnimationFrame(rafId)
   rafId = requestAnimationFrame(() => {
-    if (!state.tpl || !e || !e.detail) {
+    const isProfile = state.view === 'profile'
+    const tpl = isProfile ? state.tplProfile : state.tpl
+    if (!tpl || !e || !e.detail) {
       const frame = $('#preview-frame')
       frame.srcdoc = '<body style="background:#0b0d10;color:#59616a;font:13px/1.7 sans-serif;display:grid;place-items:center;height:100vh;margin:0">该角色缺少可评分数据</body>'
       return
     }
+    const p = e.profile || {}
     const data = {
       _res_path: 'assets/',
       _miao_path: 'assets/',
       _imgUrl: (img = '') => (/^[a-z][a-z0-9+.-]*:/i.test(img) ? img : `assets/${img}`),
       elem: e.char.elem,
       element: e.char.elem,
-      mode: 'default',
+      mode: isProfile ? 'profile' : 'default',
       game: 'gs',
       uid: state.uid || '手动录入',
-      splash: e.profile.costumeSplash,
-      imgs: e.profile.imgs,
-      data: e.profile,
+      splash: p.costumeSplash,
+      imgs: p.imgs,
+      data: p,
+      attr: p.attr,
+      weapon: p.weapon,
+      talent: p.talent,
       costume: '',
       artisDetail: e.detail,
       artisKeyTitle: MiaoCore.ArtisMark.getKeyTitleMap('gs'),
       mark: (w) => (w > 0 ? (46.6 * w / 100).toFixed(1) : '-'),
       attrMap: DATA.arti.attrMap,
       charCfg: e.cfg,
+      dmgCalc: {},
       sys: { scale: 'style="transform:scale(1.4545);transform-origin:0 0;width:660px"' },
       copyright: 'Powered by miao-plugin · Yunzai-Bot · yenai-plugin'
     }
     let html
     try {
-      html = template.render(state.tpl, data)
+      html = template.render(tpl, data)
     } catch (err) {
       console.error(err)
       toast('渲染失败：' + err.message, true)
@@ -491,6 +627,7 @@ function renderScoreImage (e) {
     frame.srcdoc = html
   })
 }
+function renderScoreImage (e) { renderCurrentView(e) }
 
 function layoutFrame () {
   const box = $('#frame-box')
@@ -815,6 +952,16 @@ function bindEvent () {
   $('#btn-png').addEventListener('click', downloadPng)
   $('#btn-zoom-in').addEventListener('click', () => { state.zoom = Math.min(2, state.zoom + 0.15); layoutFrame() })
   $('#btn-zoom-out').addEventListener('click', () => { state.zoom = Math.max(0.5, state.zoom - 0.15); layoutFrame() })
+  $$('#view-switch .vs-btn').forEach((b) => b.addEventListener('click', () => {
+    const mode = b.dataset.mode
+    if (mode === state.view) return
+    state.view = mode
+    $$('#view-switch .vs-btn').forEach((x) => x.classList.toggle('active', x === b))
+    const note = $('#canvas-note'), pnote = $('#profile-note')
+    if (note) note.style.display = mode === 'profile' ? 'none' : ''
+    if (pnote) pnote.style.display = mode === 'profile' ? '' : 'none'
+    if (state.selected) selectEntry(state.selected)
+  }))
   $('#roster-search').addEventListener('input', renderRoster)
   $('#roster-sort').addEventListener('change', renderRoster)
   $('#btn-apply-manual').addEventListener('click', applyManual)

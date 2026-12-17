@@ -180,6 +180,12 @@ input,select,textarea{font:inherit;color:var(--text)}
 .btn.ghost{background:transparent;width:100%}
 .btn.icon{width:30px;padding:0;font-size:15px;line-height:1}
 
+.view-switch{display:inline-flex;border:1px solid var(--line-2);border-radius:3px;overflow:hidden;background:var(--panel-2)}
+.vs-btn{height:30px;padding:0 10px;border:0;background:transparent;color:var(--muted);font-size:12.5px;cursor:pointer}
+.vs-btn+.vs-btn{border-left:1px solid var(--line-2)}
+.vs-btn:hover{color:var(--text)}
+.vs-btn.active{background:#262019;color:var(--gold)}
+
 .frame-box{
   background:#0b0d10;border:1px solid var(--line);border-radius:var(--radius);
   overflow:auto;height:calc(100vh - var(--appbar-h) - 150px);min-height:420px;
