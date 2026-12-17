@@ -472,7 +472,7 @@ body {
   margin: 5px;
   position: relative;
   box-shadow: 0 0 1px 0 #ccc, 2px 2px 4px 0 rgba(50, 50, 50, 0.8);
-  overflow: hidden;
+  overflow: visible;
 }
 .artis .item .arti-icon {
   width: 60px;
@@ -548,8 +548,8 @@ body {
   position: relative;
   width: 100%;
   display: table-row;
-  line-height: 26px;
-  height: 26px;
+  line-height: 1.5;
+  min-height: 26px;
   white-space: nowrap;
 }
 .artis ul.detail li span,
