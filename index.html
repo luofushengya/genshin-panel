@@ -99,6 +99,11 @@
               <button class="btn" id="btn-dmg" title="伤害计算">伤害面板</button>
               <button class="btn primary" id="btn-png">下载 PNG</button>
             </div>
+            <div class="dmg-cfg" id="dmg-cfg" style="display:none">
+              <span>伤害表条件</span>
+              <label>敌人等级<input type="number" id="dmg-enemy-lv" min="1" max="120" step="1" value="103"></label>
+              <label>抗性<input type="number" id="dmg-enemy-res" min="-100" max="200" step="1" value="10">%</label>
+            </div>
           </div>
           <div class="frame-box" id="frame-box">
             <iframe id="preview-frame" title="评分图预览"></iframe>
