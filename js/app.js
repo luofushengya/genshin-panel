@@ -609,6 +609,16 @@ function renderCurrentView (e) {
     let html
     try {
       html = template.render(tpl, data)
+      // srcdoc iframe 在部分手机 WebView 里 base 会退化成 about:srcdoc，
+      // 导致 assets/... 相对路径解析失败（文字在但图片全裂）。显式钉住基准 URL。
+      html = html.replace(/<head([^>]*)>/, (m, attrs) => `<head${attrs}><base href="${new URL('.', location.href).href}">`)
+      // 模板里的图片路径是中文（assets/meta-gs/character/胡桃/...），
+      // 先在上线前编码一遍，避免某些浏览器对非 ASCII 路径处理不一致。
+      html = html.replace(/url\((assets\/[^)]+)\)/g, (m, p) => {
+        if (/^[a-z][a-z0-9+.-]*:/i.test(p)) return m
+        const enc = p.split('/').map(encodeURIComponent).join('/')
+        return `url(${enc})`
+      })
     } catch (err) {
       console.error(err)
       toast('渲染失败：' + err.message, true)
