@@ -42,7 +42,7 @@ const PROP_MAP = {
 const EQUIP_POS = { EQUIP_BRACER: 1, EQUIP_NECKLACE: 2, EQUIP_SHOES: 3, EQUIP_RING: 4, EQUIP_DRESS: 5 }
 
 const DATA = { chars: {}, artifact: { sets: {}, parts: {} }, arti: null, weapons: {}, artiSetId: {}, charMeta: {}, weaponDesc: {} }
-const state = { uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, tplProfile: null, view: 'score', busy: false }
+const state = { uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, tplProfile: null, view: 'score', busy: false, enemyLv: 103, enemyRes: 10 }
 
 /* ---------------- 启动 ---------------- */
 async function boot () {
@@ -229,6 +229,7 @@ function parseAvatar (av) {
     level: Number((prop['4001'] && prop['4001'].val) || 90),
     cons: Number((prop['1002'] && prop['1002'].val) || 0),
     mastery: Number((av.fightPropMap && av.fightPropMap['28']) || 0),
+    skillDepotId: Number(av.skillDepotId || 0),
     fightPropMap: av.fightPropMap || {},
     skillLevelMap: av.skillLevelMap || {},
     talentIdList: av.talentIdList || [],
@@ -605,6 +606,67 @@ function selectEntry (name) {
   gradeEl.className = 'grade-text grade-' + (e.grade || 'X')
   $('#stat-rule').textContent = e.rule || '—'
   renderScoreImage(e)
+  // 伤害表：已算过的直接随上面这次渲染带出去；没算过的后台算好再补一次渲染
+  if (!e.dmgCalc) {
+    computeDmg(e).then((dmg) => {
+      if (dmg && state.selected === name) renderCurrentView(e)
+    })
+  }
+}
+
+/* ---------------- 伤害计算引擎（miao 引擎，懒加载） ---------------- */
+// js/miao-dmg.js 是 miao-plugin 的 DmgAttr/DmgCalc/DmgBuffs 打包件（含 129 角色
+// calc + 天赋倍率表 + 武器/圣遗物 buff 表），gzip 后约 193KB。只在第一次要看
+// 综合面板伤害表时才拉，不拖累首页。
+let dmgEnginePromise = null
+function ensureDmgEngine () {
+  if (globalThis.MiaoDmg && globalThis.MiaoDmg.buildDmg) return Promise.resolve(globalThis.MiaoDmg)
+  if (!dmgEnginePromise) {
+    dmgEnginePromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script')
+      s.src = 'js/miao-dmg.js'
+      s.async = true
+      s.onload = () => (globalThis.MiaoDmg && globalThis.MiaoDmg.buildDmg ? resolve(globalThis.MiaoDmg) : reject(new Error('伤害引擎未就绪')))
+      s.onerror = () => { dmgEnginePromise = null; reject(new Error('伤害引擎加载失败')) }
+      document.head.appendChild(s)
+    })
+  }
+  return dmgEnginePromise
+}
+
+async function computeDmg (e) {
+  if (!e || !e.profile || !e.char) return null
+  const p = e.profile
+  const enemyLv = +state.enemyLv || 103
+  const enemyRes = state.enemyRes == null ? 10 : +state.enemyRes
+  const setKeys = e.artis ? Object.keys(e.artis).map((k) => (e.artis[k] && e.artis[k].set) || '').join(',') : ''
+  const key = JSON.stringify([e.char.name, e.skillDepotId, p.level, p.cons, p.weapon && p.weapon.name, p.weapon && p.weapon.affix, p.talent, p.attr, setKeys, enemyLv, enemyRes])
+  if (e._dmgKey === key && e.dmgCalc) return e.dmgCalc
+  let eng
+  try { eng = await ensureDmgEngine() } catch (err) { console.warn(err); return null }
+  // 旅行者按元素切计算模组（skillDepotId: 501风 502岩 503雷 504草 505水 506火 507冰）
+  let charName = e.char.name
+  if (/^(旅行者|空|荧)$/.test(charName)) {
+    const TEL = { 501: 'anemo', 502: 'geo', 503: 'electro', 504: 'dendro', 505: 'hydro', 506: 'pyro', 507: 'cryo' }
+    const tEl = TEL[+e.skillDepotId]
+    if (!tEl) { e.dmgCalc = null; e._dmgKey = key; return null }
+    charName = '旅行者/' + tEl
+  }
+  let res = null
+  try {
+    res = eng.buildDmg(p, {
+      name: charName,
+      elem: ELEM_CN[e.char.elem] || e.char.elem,
+      weaponTypeName: WEAPON_CN[e.char.weapon] || ''
+    }, { enemyLv, res: enemyRes })
+  } catch (err) {
+    console.warn('dmg calc fail', e.char.name, err)
+    res = null
+  }
+  if (!res || !res.dmgData || !res.dmgData.length) { e.dmgCalc = null; e._dmgKey = key; return null }
+  e.dmgCalc = { dmgData: res.dmgData, enemyLv: res.enemyLv, enemyName: res.enemyName, createdBy: res.createdBy }
+  e._dmgKey = key
+  return e.dmgCalc
 }
 
 /* ---------------- 面板渲染 ---------------- */
@@ -641,7 +703,7 @@ function renderCurrentView (e) {
       mark: (w) => (w > 0 ? (46.6 * w / 100).toFixed(1) : '-'),
       attrMap: DATA.arti.attrMap,
       charCfg: e.cfg,
-      dmgCalc: {},
+      dmgCalc: e.dmgCalc || {},
       dmgImage: e.dmgImage || '',
       sys: { scale: 'style="transform:scale(1.4545);transform-origin:0 0;width:660px"' },
       copyright: 'Powered by miao-plugin · Yunzai-Bot · yenai-plugin'
@@ -1008,11 +1070,23 @@ function bindEvent () {
     if (mode === state.view) return
     state.view = mode
     $$('#view-switch .vs-btn').forEach((x) => x.classList.toggle('active', x === b))
-    const note = $('#canvas-note'), pnote = $('#profile-note')
+    const note = $('#canvas-note'), pnote = $('#profile-note'), dcfg = $('#dmg-cfg')
     if (note) note.style.display = mode === 'profile' ? 'none' : ''
     if (pnote) pnote.style.display = mode === 'profile' ? '' : 'none'
+    if (dcfg) dcfg.style.display = mode === 'profile' ? '' : 'none'
     if (state.selected) selectEntry(state.selected)
   }))
+  // 伤害表条件：改敌人等级/抗性后就重算（当前角色）
+  ;['#dmg-enemy-lv', '#dmg-enemy-res'].forEach((sel) => {
+    const el = $(sel)
+    if (!el) return
+    el.addEventListener('change', () => {
+      state.enemyLv = Math.max(1, Math.min(120, +$('#dmg-enemy-lv').value || 103))
+      const rv = +$('#dmg-enemy-res').value
+      state.enemyRes = isNaN(rv) ? 10 : Math.max(-100, Math.min(200, rv))
+      if (state.selected) selectEntry(state.selected)
+    })
+  })
   $('#roster-search').addEventListener('input', renderRoster)
   $('#roster-sort').addEventListener('change', renderRoster)
   $('#btn-apply-manual').addEventListener('click', applyManual)
