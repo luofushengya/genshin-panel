@@ -950,6 +950,7 @@ function bindEvent () {
   bindProxyDialog()
   $('#btn-manual').addEventListener('click', () => openManual(null))
   $('#btn-png').addEventListener('click', downloadPng)
+  $('#btn-dmg').addEventListener('click', () => { window.open('https://lolomi.cn/', '_blank', 'noopener') })
   $('#btn-zoom-in').addEventListener('click', () => { state.zoom = Math.min(2, state.zoom + 0.15); layoutFrame() })
   $('#btn-zoom-out').addEventListener('click', () => { state.zoom = Math.max(0.5, state.zoom - 0.15); layoutFrame() })
   $$('#view-switch .vs-btn').forEach((b) => b.addEventListener('click', () => {
