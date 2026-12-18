@@ -39,8 +39,13 @@
   function ensureCardHost () {
     const box = $('#result')
     if (!box) return null
-    if (!$('#panel-card')) box.innerHTML = '<div id="panel-card"></div>'
-    return $('#panel-card')
+    let card = $('#result > #panel-card')
+    if (!card) {
+      card = document.createElement('div')
+      card.id = 'panel-card'
+      box.appendChild(card)
+    }
+    return card
   }
 
   function skeleton () {
