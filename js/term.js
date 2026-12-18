@@ -131,141 +131,17 @@
   }
 
   function openView (v) {
-    view = v
-    renderIndex()
-    mountViewSwitch()
     const st = A() ? A().state : null
-    if (v === 'help') return helpCard()
-    if (v === 'codex') return codexCard()
-    if (v === 'profile' || v === 'score' || v === 'dmg') return legacyView(v)
-    if (v !== 'panel' && v !== 'codex' && v !== 'help') {
-      view = 'panel'; renderIndex(); mountViewSwitch()
+    const hasData = !!(st && st.selected)
+    if (v === 'help') { view = 'help'; renderIndex(); return helpCard() }
+    if (v === 'codex') { view = 'codex'; renderIndex(); return codexCard() }
+    if (v === 'profile' || v === 'score' || v === 'dmg') { cardMode = v; view = 'panel'; return renderCard() }
+    if (v !== 'panel') {
+      renderIndex()
       return toast('这个板块还没接进来', true)
     }
-    backLegacy()
-    window.__shellOwnsCard = false
-    const cur = st && st.selected ? A().getEntry(st.selected) : null
-    if (cur && typeof window.renderPanelCard === 'function') { ensureCardHost(); window.renderPanelCard(cur); mountViewSwitch() }
-    else if (st && st.entries && st.entries.length) { A().selectEntry(st.entries[0].char.name) }
-    else emptyCard('等待查询', 'STANDBY', ['输入 9 位 UID，读取角色面板。', '例：<u>209668948</u>'])
-  }
-
-  /* ---------------- 头像下方：三个视图按键 ---------------- */
-  const VIEW_BTNS = [
-    { k: 'profile', t: '综合' },
-    { k: 'score', t: '圣遗物' },
-    { k: 'dmg', t: '伤害' }
-  ]
-  function mountViewSwitch () {
-    const card = $('#panel-card .cb')
-    if (!card) return
-    const hero = $('.hero', card)
-    let row = $('.vsw', card)
-    if (!hero) { if (row) row.remove(); return }
-    if (!row) {
-      row = document.createElement('div')
-      row.className = 'vsw'
-      if (hero.nextSibling) card.insertBefore(row, hero.nextSibling)
-      else card.appendChild(row)
-    }
-    const isSr = game === 'sr'
-    row.innerHTML = VIEW_BTNS.map((b) => {
-      const on = view === b.k ? ' on' : ''
-      return '<button data-v="' + b.k + '" class="' + on.trim() + '"' + (isSr && b.k !== 'score' ? ' disabled' : '') + '>' + b.t + '</button>'
-    }).join('')
-    $$('button', row).forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const k = btn.dataset.v
-        const st = A() ? A().state : null
-        if (!st || !st.selected) return toast('先输入 UID 查一次', true)
-        if (isSr && k !== 'score') return toast('星铁目前只有评分图', true)
-        legacyView(k)
-      })
-    })
-
-    // 账号里所有角色，照源码的角色切换条
-    const st2 = A() ? A().state : null
-    const list = (st2 && st2.entries) || []
-    let rs = $('.chswitch', card)
-    if (!list.length) { if (rs) rs.remove(); return }
-    if (!rs) {
-      rs = document.createElement('div')
-      rs.className = 'chswitch'
-      if (row.nextSibling) card.insertBefore(rs, row.nextSibling)
-      else card.appendChild(rs)
-    }
-    rs.innerHTML = list.map((x) => {
-      const g2 = (x.game || game) === 'sr' ? 'sr' : 'gs'
-      const src = typeof window.faceOf === 'function' ? window.faceOf(x.char.name, g2)
-        : 'assets/meta-' + g2 + '/character/' + x.char.name + '/imgs/face.webp'
-      const on = st2.selected === x.char.name ? ' on' : ''
-      return '<div class="csw' + on + '" data-n="' + esc(x.char.name) + '"><img src="' + esc(encodeURI(src)) + '" alt="" loading="lazy"><span>' + esc(x.char.name) + '</span></div>'
-    }).join('')
-    $$('.csw', rs).forEach((el) => el.addEventListener('click', () => { if (A()) A().selectEntry(el.dataset.n) }))
-  }
-
-
-  /* ---------------- 旧渲染管线（综合 / 圣遗物 / 伤害 长图） ---------------- */
-  const VIEW_META = {
-    profile: { t: '综合面板', en: 'PROFILE BOARD' },
-    score: { t: '圣遗物评分', en: 'ARTIFACT MARK' },
-    dmg: { t: '伤害面板', en: 'DAMAGE BOARD' }
-  }
-  function backLegacy () {
-    window.__shellOwnsCard = false
-  }
-  function legacyView (mode) {
-    const api = A()
-    const st = api ? api.state : null
-    if (!st || !st.selected) { toast('先查 UID 再选角色', true); return }
-    const meta = VIEW_META[mode] || VIEW_META.profile
-    view = mode
-    window.__shellOwnsCard = true
-    renderIndex()
-    mountViewSwitch()
-    ensureCardHost()
-    const html = (typeof window.__viewHtml === 'function' && window.__viewHtml(mode)) || ''
-    const name = esc(st.selected || '')
-    $('#panel-card').innerHTML = `<div class="card"><div class="ch"><div class="mark"><span>✦</span></div>
-      <div><div class="t">${esc(meta.t)}</div><div class="en">${esc(meta.en)} · ${name}</div></div></div>
-      <div class="cb"><div class="p-frame" id="p-frame"></div>
-      <div class="p-fbar"><button id="p-save">存图 PNG</button><button id="p-back">← 回面板</button></div></div></div>`
-    const host = $('#p-frame')
-    if (html) {
-      const fr = document.createElement('iframe')
-      fr.id = 'p-iframe'
-      fr.setAttribute('title', meta.t)
-      fr.style.border = '0'
-      fr.style.width = '960px'
-      fr.style.transformOrigin = '0 0'
-      fr.addEventListener('load', () => {
-        try {
-          const d = fr.contentDocument
-          const h = Math.max(d.body.scrollHeight, d.documentElement.scrollHeight, 480)
-          const H = Math.round(h * 1.4545) + 2
-          fr.style.height = H + 'px'
-          const w = host.clientWidth || 360
-          const k = Math.min(1, w / 960)
-          fr.style.transform = 'scale(' + k + ')'
-          host.style.height = Math.round(H * k) + 'px'
-          host.style.overflow = 'hidden'
-        } catch (err) { /* ignore */ }
-      })
-      fr.srcdoc = html
-      host.appendChild(fr)
-    } else {
-      host.innerHTML = '<div class="p-note" style="padding:26px 16px">这张图暂时出不来：' +
-        (game === 'sr' ? '星铁目前只有评分图。' : '模板还没准备好，稍后再试。') + '</div>'
-    }
-    $('#p-save').addEventListener('click', () => {
-      const fr = $('#p-iframe')
-      if (!fr || !window.html2canvas) return toast('导出不可用', true)
-      toast('正在出图…')
-      window.html2canvas(fr.contentDocument.body, { scale: 2, backgroundColor: '#141018', useCORS: true })
-        .then((c) => { const a = document.createElement('a'); a.download = name + '-' + meta.t + '.png'; a.href = c.toDataURL('image/png'); a.click() })
-        .catch(() => toast('出图失败', true))
-    })
-    $('#p-back').addEventListener('click', () => openView('panel'))
+    if (!hasData && st && st.entries && st.entries.length) { A().selectEntry(st.entries[0].char.name); return }
+    renderCard()
   }
 
   /* ---------------- 角色列阵（图鉴） ---------------- */
@@ -374,10 +250,8 @@
   /* ---------------- app.js 回调 ---------------- */
   window.__onPanel = (e) => {
     if (!e) return
-    ensureCardHost()
-    if (view === 'panel' && typeof window.renderPanelCard === 'function') { window.renderPanelCard(e); mountViewSwitch() }
+    if (view === 'panel') { renderCard(); return }
     renderIndex()
-    mountViewSwitch()
   }
 
   /* ---------------- 游戏切换 ---------------- */
@@ -397,6 +271,7 @@
     }
     uid = ''
     view = 'panel'
+    cardMode = 'score'
     renderIndex()
     renderNamecard(null)
     const saved = (() => { try { return localStorage.getItem(LS_UID + g) || '' } catch (e) { return '' } })()
@@ -410,6 +285,117 @@
   }
 
   /* ---------------- 绑定 ---------------- */
+  const VIEW_BTNS = [
+    { k: 'profile', t: '综合' },
+    { k: 'score', t: '圣遗物' },
+    { k: 'dmg', t: '伤害' }
+  ]
+  const VIEW_META = {
+    profile: { t: '综合面板', en: 'PROFILE BOARD' },
+    score: { t: '圣遗物评分', en: 'ARTIFACT MARK' },
+    dmg: { t: '伤害面板', en: 'DAMAGE BOARD' }
+  }
+  let cardMode = 'score'
+
+  /* 账号角色切换条（照源码 .chswitch） */
+  function facesHtml () {
+    const st = A() ? A().state : null
+    const list = (st && st.entries) || []
+    return list.map((x) => {
+      const g2 = (x.game || game) === 'sr' ? 'sr' : 'gs'
+      const src = typeof window.faceOf === 'function' ? window.faceOf(x.char.name, g2)
+        : 'assets/meta-' + g2 + '/character/' + x.char.name + '/imgs/face.webp'
+      const on = st.selected === x.char.name ? ' on' : ''
+      return '<div class="csw' + on + '" data-n="' + esc(x.char.name) + '"><img src="' + esc(encodeURI(src)) + '" alt="" loading="lazy"><span>' + esc(x.char.name) + '</span></div>'
+    }).join('')
+  }
+
+  /* 把 miao 模板吐出来的长图塞进卡片，按宽度缩放 */
+  function frameMount (host, html, title) {
+    if (!host) return
+    if (!html) {
+      host.innerHTML = '<div class="p-note">这张图暂时出不来：' +
+        (game === 'sr' ? '星铁目前只有评分图。' : '模板还没准备好，稍后再试。') + '</div>'
+      return
+    }
+    const fr = document.createElement('iframe')
+    fr.id = 'p-iframe'
+    fr.setAttribute('title', title || '')
+    fr.style.border = '0'
+    fr.style.width = '960px'
+    fr.style.background = 'transparent'
+    fr.style.transformOrigin = '0 0'
+    fr.addEventListener('load', () => {
+      try {
+        const d = fr.contentDocument
+        const h = Math.max(d.body.scrollHeight, d.documentElement.scrollHeight, 480)
+        const H = Math.round(h * 1.4545) + 2
+        fr.style.height = H + 'px'
+        const w = host.clientWidth || 360
+        const k = Math.min(1, w / 960)
+        fr.style.transform = 'scale(' + k + ')'
+        host.style.height = Math.round(H * k) + 'px'
+      } catch (err) { /* ignore */ }
+    })
+    fr.srcdoc = html
+    host.appendChild(fr)
+  }
+
+  /* 角色面板 = 三键 + 头像条 + 评分图 */
+  function renderCard () {
+    const api = A()
+    const st = api ? api.state : null
+    const host = ensureCardHost()
+    if (!host) return
+    view = 'panel'
+    window.__shellOwnsCard = true
+    renderIndex()
+    if (!st || !st.selected) {
+      emptyCard('等待查询', 'STANDBY', ['输入 9 位 UID，读取角色面板。', '例：<u>209668948</u>'])
+      return
+    }
+    const meta = VIEW_META[cardMode] || VIEW_META.score
+    const isSr = game === 'sr'
+    const html = (typeof window.__viewHtml === 'function' && window.__viewHtml(cardMode)) || ''
+    host.innerHTML = '<div class="card"><div class="ch"><div class="mark"><span>✦</span></div>'
+      + '<div><div class="t">' + esc(meta.t) + '</div><div class="en">' + esc(meta.en) + ' · ' + esc(st.selected) + '</div></div></div>'
+      + '<div class="cb"><div class="vsw">' + VIEW_BTNS.map((b) => {
+        const on = cardMode === b.k ? ' on' : ''
+        return '<button data-v="' + b.k + '" class="' + on.trim() + '"' + (isSr && b.k !== 'score' ? ' disabled' : '') + '>' + b.t + '</button>'
+      }).join('') + '</div>'
+      + '<div class="chswitch">' + facesHtml() + '</div>'
+      + '<div class="p-frame" id="p-frame"></div>'
+      + '<div class="p-fbar"><button id="p-save">存图 PNG</button><button id="p-refresh">重画</button></div></div></div>'
+    frameMount($('#p-frame'), html, meta.t)
+    $$('.vsw button', host).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.v
+        if (isSr && k !== 'score') return toast('星铁目前只有评分图', true)
+        cardMode = k
+        renderCard()
+      })
+    })
+    $$('.csw', host).forEach((el) => el.addEventListener('click', () => {
+      const name = el.dataset.n
+      if (!name || !api) return
+      if (api.state.selected === name) return
+      api.selectEntry(name)
+      cardMode = cardMode || 'score'
+      renderCard()
+    }))
+    const save = $('#p-save', host)
+    if (save) save.addEventListener('click', () => {
+      const fr = $('#p-iframe', host)
+      if (!fr || !window.html2canvas) return toast('导出不可用', true)
+      toast('正在出图…')
+      window.html2canvas(fr.contentDocument.body, { scale: 2, backgroundColor: '#141018', useCORS: true })
+        .then((c) => { const a = document.createElement('a'); a.download = (st.selected || 'moxia') + '-' + meta.t + '.png'; a.href = c.toDataURL('image/png'); a.click() })
+        .catch(() => toast('出图失败', true))
+    })
+    const again = $('#p-refresh', host)
+    if (again) again.addEventListener('click', () => renderCard())
+  }
+
   function bind () {
     ensureCardHost()
     $('#tabs').addEventListener('click', (ev) => {
@@ -429,18 +415,11 @@
     $('#sendBtn').addEventListener('click', send)
     $('#cmdInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') send() })
 
-    // 面板卡渲染完再挂视图按键（app.js 里还会二次渲染，必须包一层）
-    const rawCard = window.renderPanelCard
-    if (rawCard && !rawCard.__vsw) {
-      const wrapped = function (e) { rawCard(e); if (view === 'panel' && e) mountViewSwitch() }
-      wrapped.__vsw = true
-      window.renderPanelCard = wrapped
-    }
+    window.__shellOwnsCard = true
 
     renderChips()
     renderNamecard()
     renderIndex()
-    mountViewSwitch()
     const saved = (() => { try { return localStorage.getItem(LS_UID + 'gs') || '' } catch (e) { return '' } })()
     if (saved) { $('#cmdInput').value = saved; query(saved) } else {
       emptyCard('等待查询', 'STANDBY', ['输入 9 位 UID，读取角色面板。', '例：<u>209668948</u>'])
