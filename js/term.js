@@ -177,6 +177,26 @@
         legacyView(k)
       })
     })
+
+    // 账号里所有角色，照源码的角色切换条
+    const st2 = A() ? A().state : null
+    const list = (st2 && st2.entries) || []
+    let rs = $('.chswitch', card)
+    if (!list.length) { if (rs) rs.remove(); return }
+    if (!rs) {
+      rs = document.createElement('div')
+      rs.className = 'chswitch'
+      if (row.nextSibling) card.insertBefore(rs, row.nextSibling)
+      else card.appendChild(rs)
+    }
+    rs.innerHTML = list.map((x) => {
+      const g2 = (x.game || game) === 'sr' ? 'sr' : 'gs'
+      const src = typeof window.faceOf === 'function' ? window.faceOf(x.char.name, g2)
+        : 'assets/meta-' + g2 + '/character/' + x.char.name + '/imgs/face.webp'
+      const on = st2.selected === x.char.name ? ' on' : ''
+      return '<div class="csw' + on + '" data-n="' + esc(x.char.name) + '"><img src="' + esc(encodeURI(src)) + '" alt="" loading="lazy"><span>' + esc(x.char.name) + '</span></div>'
+    }).join('')
+    $$('.csw', rs).forEach((el) => el.addEventListener('click', () => { if (A()) A().selectEntry(el.dataset.n) }))
   }
 
 
