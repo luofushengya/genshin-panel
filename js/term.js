@@ -1,0 +1,290 @@
+/* 星盘 · 终端外壳控制器
+   外壳结构（顶栏 / 游戏页签 / UID 名片 / 左右两栏 / 指令框）全部沿用参考源码的类名，
+   这里只负责把 app.js 已经算好的数据灌进去：查询、角色列阵、名片、结果卡片、提示。
+   app.js 负责取数 + 评分（miao-plugin 同源算法），js/panel.js 负责结果卡片 HTML。 */
+(function () {
+  const A = () => window.__APP__
+  const $ = (s, r = document) => r.querySelector(s)
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s))
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+  const LS_UID = 'xz_uid_'
+  const GAME_LABEL = {
+    gs: { body: 'genshin', en: 'GENSHIN IMPACT', sub: '提瓦特名片', srv: '天空岛 · 国服', lv: 'AR' },
+    sr: { body: 'sr', en: 'HONKAI: STAR RAIL', sub: '星穹名片', srv: '星穹铁道 · 国服', lv: 'TL' }
+  }
+
+  let game = 'gs'          // gs | sr
+  let uid = ''
+  let busy = false
+
+  /* ---------------- 提示 ---------------- */
+  let toastTimer = null
+  window.__uiToast = (msg, isErr) => {
+    const el = $('#toast')
+    if (!el) return
+    el.textContent = msg
+    el.className = 'toast show' + (isErr ? ' err' : '')
+    clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => { el.className = 'toast' + (isErr ? ' err' : '') }, 2800)
+  }
+  window.__uiStatus = (kind, text) => {
+    const en = $('#en')
+    if (!en) return
+    const base = game === 'sr' ? 'STAR PANEL / HSR' : 'STAR PANEL / ARTIFACT SCORING'
+    en.textContent = kind === 'busy' ? 'LINKING… / ' + (text || '') : base
+  }
+  const toast = (m, e) => window.__uiToast(m, e)
+
+  /* ---------------- 结果区骨架 ---------------- */
+  function ensureCardHost () {
+    const box = $('#result')
+    if (!box) return null
+    if (!$('#panel-card')) box.innerHTML = '<div id="panel-card"></div>'
+    return $('#panel-card')
+  }
+
+  function skeleton () {
+    ensureCardHost()
+    $('#panel-card').innerHTML = `<div class="card"><div class="ch"><div class="mark"><span>✧</span></div>
+      <div><div class="t">读取中</div><div class="en">RETRIEVING DATA</div></div></div>
+      <div class="cb"><div class="p-skel"><i style="width:88%"></i><i style="width:64%"></i><i style="width:76%"></i><i style="width:52%"></i></div></div></div>`
+  }
+
+  function emptyCard (title, en, lines) {
+    ensureCardHost()
+    $('#panel-card').innerHTML = `<div class="card"><div class="ch"><div class="mark"><span>✧</span></div>
+      <div><div class="t">${esc(title)}</div><div class="en">${esc(en)}</div></div></div>
+      <div class="cb"><div class="p-empty">${lines.map((l) => `<div>${l}</div>`).join('')}</div></div></div>`
+  }
+
+  /* ---------------- 名片 ---------------- */
+  function setBg (name, isSr) {
+    const a = $('#bgA')
+    if (!a || !name) return
+    const src = encodeURI(`assets/meta-${isSr ? 'sr' : 'gs'}/character/${name}/imgs/splash.webp`)
+    const img = new Image()
+    img.onload = () => { a.src = src; a.classList.add('show') }
+    img.onerror = () => { a.classList.remove('show') }
+    img.src = src
+  }
+
+  function renderNamecard (e) {
+    const st = A() ? A().state : null
+    if (!st) return
+    const g = GAME_LABEL[game]
+    const wrap = $('#namecard')
+    if (!wrap) return
+    $('#ncLabel').textContent = `UID CARD / ${g.sub}`
+    $('#ncSrv').textContent = st.entries && st.entries.length ? g.srv : '未查询'
+    $('#ncUid').textContent = uid ? uid.split('').join(' ') : '— — — — — — — — —'
+    $('#ncName').textContent = st.nickname || (uid ? '旅行者' : '未连接')
+
+    // 选中角色的信息优先，没有就用最高分角色
+    const cur = e || (st.entries || [])[0]
+    if (!cur) {
+      $('#ncLv').textContent = '—'
+      $('#ncCardEn').textContent = 'AWAITING SIGNAL'
+      $('#ncSign').textContent = '「输入 UID，读取角色面板。」'
+      $('#ncStats').innerHTML = ''
+      $('#ncEl').style.display = 'none'
+      $('#ncPlateName').textContent = '星盘'
+      $('#ncPlateSub').textContent = 'STANDBY'
+      $('#ncFace').removeAttribute('src')
+      return
+    }
+    const isSr = (cur.game || game) === 'sr'
+    $('#ncLv').textContent = `${g.lv} ${st.level || '—'}`
+    $('#ncCardEn').textContent = `${g.en} / ${String(cur.char.name).toUpperCase()}`
+    const top = (st.entries || []).slice().sort((x, y) => (y.total || 0) - (x.total || 0))[0]
+    $('#ncSign').textContent = top ? `「最高 ${top.total} 分 · ${top.char.name}」` : '「—」'
+
+    const list = st.entries || []
+    const vals = list.map((x) => Number(x.total) || 0).filter((v) => v > 0)
+    const avg = vals.length ? (vals.reduce((s, v) => s + v, 0) / vals.length).toFixed(1) : '—'
+    $('#ncStats').innerHTML = `
+      <div><b>${list.length}</b><span>角色</span></div>
+      <div><b>${top ? top.total : '—'}</b><span>最高分</span></div>
+      <div><b>${avg}</b><span>均分</span></div>
+      <div><b>${top ? esc(top.grade) : '—'}</b><span>最高评级</span></div>`
+
+    const face = encodeURI(`assets/meta-${isSr ? 'sr' : 'gs'}/character/${cur.char.name}/imgs/face.webp`)
+    const fi = $('#ncFace')
+    fi.src = face
+    fi.style.opacity = '1'
+    fi.onerror = () => { fi.style.opacity = '0' }
+
+    const el = cur.char.elem || ''
+    const elCn = isSr ? (cur.char.elem || '') : ({ pyro: '火', hydro: '水', anemo: '风', electro: '雷', dendro: '草', cryo: '冰', geo: '岩', multi: '多' }[el] || '多')
+    const badge = $('#ncEl')
+    if (elCn) { badge.textContent = elCn.slice(0, 1); badge.style.display = '' } else badge.style.display = 'none'
+    if (isSr && cur.char.path) badge.title = cur.char.path
+
+    $('#ncPlateName').textContent = cur.char.name
+    $('#ncPlateSub').textContent = isSr ? 'HSR' : 'GENSHIN'
+    setBg(cur.char.name, isSr)
+  }
+
+  /* ---------------- 角色列阵（左栏） ---------------- */
+  function renderMenu (activeName) {
+    const box = $('#menu')
+    if (!box) return
+    const st = A() ? A().state : null
+    const list = (st && st.entries) || []
+    $('#rosterNote').textContent = list.length ? `${list.length} 名` : '—'
+    if (!list.length) {
+      box.innerHTML = '<div class="p-empty" style="border:0;padding:16px 4px;text-align:left">先查一个 UID<br><u>9 位数字</u></div>'
+      return
+    }
+    const cur = activeName || (st && st.selected) || ''
+    box.innerHTML = list.map((e, i) => `<div class="mi${e.char.name === cur ? ' on' : ''}" data-name="${esc(e.char.name)}" tabindex="0" role="button">
+      <span class="n">${String(i + 1).padStart(2, '0')}</span>
+      <b class="nm">${esc(e.char.name)}</b>
+      <span class="cd g-${esc(e.grade || 'D')}">${esc(e.grade || '-')} ${esc(e.total)}</span>
+    </div>`).join('')
+    $$('.mi', box).forEach((row) => {
+      const go = () => { if (A()) A().selectEntry(row.dataset.name) }
+      row.addEventListener('click', go)
+      row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go() } })
+    })
+  }
+
+  /* ---------------- 快捷 chips ---------------- */
+  function renderChips () {
+    const box = $('#chips')
+    if (!box) return
+    const items = [
+      { k: 'help', t: '使用说明' },
+      { k: 'top', t: '只看最高分' },
+      { k: 'reload', t: '重新查询' }
+    ]
+    box.innerHTML = items.map((it) => `<span data-k="${it.k}">${it.t}</span>`).join('')
+    $$('[data-k]', box).forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.k
+      if (k === 'help') helpCard()
+      else if (k === 'top') { const st = A() && A().state; if (st && st.entries && st.entries.length) A().selectEntry(st.entries[0].char.name); else toast('先查一个 UID', true) }
+      else if (k === 'reload') { if (uid) query(uid); else toast('先输入 UID', true) }
+    }))
+  }
+
+  /* ---------------- 说明卡 ---------------- */
+  function helpCard () {
+    ensureCardHost()
+    $('#panel-card').innerHTML = `<div class="card"><div class="ch"><div class="mark"><span>✦</span></div>
+      <div><div class="t">使用说明</div><div class="en">HOW IT WORKS</div></div></div>
+      <div class="cb">
+        <div class="sub">QUERY / 查询</div>
+        <div class="kv">
+          <div class="r"><span class="k">1</span><span class="v">输入 9 位 UID</span></div>
+          <div class="r"><span class="k">2</span><span class="v">自动读取公开角色</span></div>
+          <div class="r"><span class="k">3</span><span class="v">左栏点角色切换</span></div>
+          <div class="r"><span class="k">4</span><span class="v">顶部切游戏</span></div>
+        </div>
+        <div class="sub">SOURCE / 数据</div>
+        <p class="p-note" style="padding:0">原神走 <b>Enka.Network</b>，星铁走 <b>mihomo</b> 解析接口，均经本站同源代理转发。角色详情需在游戏内开启「显示角色详情」。</p>
+        <div class="sub">SCORE / 评分</div>
+        <p class="p-note" style="padding:0">算法取自 miao-plugin：权重 100 的词条理论最高 46.6 分，沙杯冠附加 25% 主词条分，按位置理论上限归一化到 66 分，主词条非最优按权重差扣减最多 50%。</p>
+      </div></div>`
+  }
+
+  /* ---------------- 查询 ---------------- */
+  async function query (u) {
+    const api = A()
+    if (!api) { toast('引擎还没就绪，稍等一下', true); return }
+    const v = String(u || '').trim()
+    if (!/^\d{9}$/.test(v)) { toast('UID 要是 9 位数字', true); return }
+    if (busy) return
+    busy = true
+    uid = v
+    api.state.game = game
+    const inp = $('#uid-input'); if (inp) inp.value = v
+    skeleton()
+    const btn = $('#sendBtn'); if (btn) { btn.disabled = true; btn.textContent = '读取中' }
+    try {
+      await api.queryUid(v)
+      const st = api.state
+      if (!st.entries || !st.entries.length) {
+        emptyCard('没有可读角色', 'NO DATA', [
+          '该 UID 没有公开角色详情。',
+          '请在游戏内开启 <u>显示角色详情</u> 后重试。'
+        ])
+        return
+      }
+      try { localStorage.setItem(LS_UID + game, v) } catch (e) {}
+      renderMenu(st.selected)
+      renderNamecard(api.getEntry(st.selected))
+    } catch (e) {
+      emptyCard('接口不可达', 'LINK FAILED', [
+        '代理暂时没响应，稍后重试。',
+        '也可以刷新页面重新连接。'
+      ])
+    } finally {
+      busy = false
+      if (btn) { btn.disabled = false; btn.textContent = '查询' }
+    }
+  }
+
+  /* ---------------- app.js 回调 ---------------- */
+  window.__onPanel = (e) => {
+    if (!e) return
+    ensureCardHost()
+    if (typeof window.renderPanelCard === 'function') window.renderPanelCard(e)
+    renderMenu(e.char.name)
+    renderNamecard(e)
+  }
+
+  /* ---------------- 游戏切换 ---------------- */
+  function setGame (g) {
+    if (g === game) return
+    game = g
+    document.body.dataset.game = GAME_LABEL[g].body
+    $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.g === GAME_LABEL[g].body))
+    const api = A()
+    if (api) api.state.game = g
+    // 清掉上一局的数据，避免名片和左栏串味
+    if (api) {
+      api.state.entries = []
+      api.state.selected = ''
+      api.state.nickname = ''
+      api.state.level = ''
+    }
+    uid = ''
+    renderMenu('')
+    renderNamecard(null)
+    const saved = (() => { try { return localStorage.getItem(LS_UID + g) || '' } catch (e) { return '' } })()
+    if (saved) { const inp = $('#cmdInput'); if (inp) inp.value = saved; query(saved) }
+    else {
+      emptyCard(g === 'sr' ? '星穹铁道' : '原神', 'STAR RAIL' === 'x' ? '' : (g === 'sr' ? 'HONKAI: STAR RAIL' : 'GENSHIN IMPACT'), [
+        `在上方输入 ${g === 'sr' ? '星铁' : '原神'} UID 开始。`,
+        '例：<u>' + (g === 'sr' ? '128606788' : '209668948') + '</u>'
+      ])
+    }
+  }
+
+  /* ---------------- 绑定 ---------------- */
+  function bind () {
+    ensureCardHost()
+    $('#tabs').addEventListener('click', (ev) => {
+      const b = ev.target.closest('button[data-g]')
+      if (b) setGame(b.dataset.g === 'sr' ? 'sr' : 'gs')
+    })
+    const send = () => {
+      const v = ($('#cmdInput').value || '').trim()
+      query(v)
+    }
+    $('#sendBtn').addEventListener('click', send)
+    $('#cmdInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') send() })
+    $('#helpBtn').addEventListener('click', helpCard)
+
+    renderChips()
+    renderMenu('')
+    const saved = (() => { try { return localStorage.getItem(LS_UID + 'gs') || '' } catch (e) { return '' } })()
+    if (saved) { $('#cmdInput').value = saved; query(saved) } else {
+      emptyCard('等待查询', 'STANDBY', ['输入 9 位 UID，读取角色面板。', '例：<u>209668948</u>'])
+    }
+  }
+
+  if (window.__appReady) setTimeout(bind, 0)
+  else window.addEventListener('app:ready', bind, { once: true })
+  // 兜底：万一 app:ready 没派发（旧缓存等），3 秒后自己起
+  setTimeout(() => { if (!$('#menu').childElementCount) bind() }, 3000)
+})();

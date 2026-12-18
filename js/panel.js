@@ -49,7 +49,7 @@
     if (!box) return
     if (!e || !e.detail) {
       box.innerHTML = `<div class="card"><div class="ch"><div class="mark"><span>✧</span></div><div><div class="t">未选择角色</div><div class="en">STANDBY</div></div></div>
-        <div class="cb"><p class="empty">${state.game === 'sr' ? '输入星铁 UID 后，这里显示角色的遗器评分' : '输入 UID 后，这里显示角色的面板与圣遗物评分'}</p></div></div>`
+        <div class="cb"><p class="p-empty">${state.game === 'sr' ? '输入星铁 UID 后，这里显示角色的遗器评分' : '输入 UID 后，这里显示角色的面板与圣遗物评分'}</p></div></div>`
       return
     }
     const isSr = (e.game || state.game) === 'sr'
@@ -129,12 +129,12 @@
       const it = items[i]
       const nm = it.setName || it.name || posName[i - 1] || ''
       const sub = `${posName[i - 1] || ''} · ${mainLabel(it.main)} · +${it.level != null ? it.level : 0}`
-      const im = it.img ? `<img src="${esc(encodeURI('assets/' + it.img))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : ''
+      const im = it.img ? `<img class="im" src="${esc(encodeURI('assets/' + it.img))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : ''
       artiHtml += `<div class="lst"><span class="mk">${String(i).padStart(2, '0')}</span>${im}
         <div class="tx">${esc(nm)}<small>${esc(sub)}</small></div>
         <span class="rv2"><span class="g-${esc(it.markClass || '')}" style="border:0">${esc(it.mark)}</span><em>${esc(it.markClass || '')}</em></span></div>`
     })
-    if (artiHtml.indexOf('class="lst"') < 0) artiHtml += '<p class="empty">没有可评分的圣遗物</p>'
+    if (artiHtml.indexOf('class="lst"') < 0) artiHtml += '<p class="p-empty">没有可评分的圣遗物</p>'
 
     /* ---- 套装 + 词条统计 ---- */
     let setHtml = `<div class="sub">SETS / 套装与词条</div>

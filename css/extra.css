@@ -1,0 +1,115 @@
+/* ================================================================
+   星盘 · 数据组件层
+   终端外壳全部来自 terminal.css，这里只补「角色面板」这块数据视图，
+   所有颜色都吃外壳变量（--gold / --line / --panel），跟着切游戏自动变色。
+   ================================================================ */
+
+/* 立绘背景压暗一档，文字才读得清 */
+#bgArt .bg-img.show{opacity:.42;}
+
+/* ── 结果区容器 ── */
+.result{min-height:120px;}
+.p-empty{
+  border:1px dashed var(--line);padding:34px 18px;text-align:center;
+  font:10px var(--mono);letter-spacing:1.4px;color:var(--dim);line-height:2.1;
+}
+.p-empty b{display:block;font:600 15px var(--serif);letter-spacing:3px;color:var(--gold2);margin-bottom:8px;}
+.p-empty u{text-decoration:none;color:var(--gold);}
+
+/* 载入骨架 */
+.p-skel{padding:6px 14px 18px;}
+.p-skel i{display:block;height:10px;margin:11px 0;background:linear-gradient(90deg,var(--line2),var(--fill),var(--line2));
+  background-size:200% 100%;animation:skel 1.4s linear infinite;}
+@keyframes skel{to{background-position:-200% 0}}
+
+/* ── 面板卡：头像区 ── */
+.hero{position:relative;height:196px;overflow:hidden;}
+.hero .av{position:absolute;inset:0;}
+.hero .av-core{width:132px;height:132px;}
+.hero .av-arc{width:168px;height:168px;}
+.hero .av-arc.two{width:156px;height:156px;}
+.hero .av-glow{width:160px;height:160px;}
+.hero .av-img{object-fit:cover;}
+.hero .av-el{
+  position:absolute;right:-6px;bottom:4px;width:26px;height:26px;border-radius:50%;
+  display:grid;place-items:center;font:11px var(--sans);color:var(--bg1);
+  background:var(--gold);border:2px solid var(--bg1);box-shadow:0 0 12px var(--fill);
+}
+.hero .av-el.ring{background:var(--panel2);color:var(--gold2);}
+.hero-right{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:47%;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px;}
+.grade-big{display:flex;flex-direction:column;align-items:flex-end;line-height:1;}
+.grade-big span{font:700 34px/1 var(--mono);letter-spacing:1px;}
+.grade-big small{font:8px var(--mono);letter-spacing:1.6px;color:var(--dim);margin-top:5px;}
+.hero-right .rule{font:8.5px var(--mono);letter-spacing:.6px;color:var(--dim);margin-top:2px;}
+.hero-right .tagline{font:9px var(--mono);line-height:1.7;color:var(--sub);margin-top:4px;letter-spacing:.3px;}
+.p-grade{
+  position:absolute;right:12px;top:50%;transform:translateY(-50%);text-align:right;
+  display:flex;flex-direction:column;align-items:flex-end;gap:2px;
+}
+.p-grade b{font:700 34px/1 var(--mono);letter-spacing:1px;}
+.p-grade small{font:8px var(--mono);letter-spacing:1.6px;color:var(--dim);}
+.p-grade em{font:11px var(--mono);color:var(--sub);font-style:normal;}
+
+/* 评级色 */
+.g-SSS,.g-ACE,.g-MAX{color:var(--gold2);text-shadow:0 0 14px var(--fill),0 0 5px var(--gold);}
+.g-SS{color:var(--gold);text-shadow:0 0 10px var(--fill);}
+.g-S{color:var(--ice);}
+.g-A{color:var(--ink);}
+.g-B{color:var(--sub);}
+.g-C,.g-D{color:var(--dim);}
+.mi .cd.g-SSS,.mi .cd.g-ACE{color:var(--gold2);}
+.mi .cd.g-SS{color:var(--gold);}
+.mi .cd.g-S{color:var(--ice);}
+.mi .cd.g-A{color:var(--ink);}
+.mi .cd.g-B,.mi .cd.g-C,.mi .cd.g-D{color:var(--dim);}
+
+/* 角色元信息行 */
+.p-meta{
+  display:flex;flex-wrap:wrap;gap:6px 12px;padding:0 14px 4px;
+  font:9px var(--mono);letter-spacing:1px;color:var(--sub);
+}
+.p-meta span{position:relative;padding-left:9px;}
+.p-meta span::before{content:"";position:absolute;left:0;top:50%;width:3px;height:3px;background:var(--gold);transform:rotate(45deg) translateY(-50%);}
+
+/* 六维细线 */
+.hero-bars{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;padding:8px 14px 2px;}
+.hero-bars .meter{margin:7px 0;}
+.hero-bars .meter .l{font-size:9px;}
+
+/* 面板卡内边距统一 */
+.pad{padding:2px 14px 0;}
+.card .cb > .p-sec:first-child{padding-top:12px;}
+
+/* 说明文字 */
+.p-note{padding:2px 14px 16px;font:9.5px var(--mono);line-height:1.95;color:var(--dim);letter-spacing:.2px;}
+.p-note b{color:var(--sub);font-weight:400;}
+
+/* 圣遗物行：图标 */
+.lst .im{width:26px;height:26px;flex:none;object-fit:cover;background:var(--panel2);
+  border:1px solid var(--line2);}
+.lst .rv2 em{font:8px var(--mono);color:var(--dim);font-style:normal;margin-left:4px;}
+.lst .rv2 .badge{border:0;padding:0;font:11px var(--mono);}
+
+/* 端口/开关类小标签 */
+.p-tag{font:8px var(--mono);letter-spacing:1px;color:var(--dim);border:1px solid var(--line2);padding:2px 5px;}
+
+/* 快捷 chips 里的高亮 */
+.chips .chip.hot{color:var(--bg1);background:var(--gold);border-color:var(--gold);}
+
+/* 结果区切换时的淡入 */
+#result > .card{animation:in .34s ease both;}
+#result > .card:nth-child(2){animation-delay:.05s;}
+#result > .card:nth-child(3){animation-delay:.1s;}
+
+/* 手机端：名片压缩一点，省出首屏 */
+@media(max-width:430px){
+  .hero{height:178px;}
+  .hero .av-core{width:120px;height:120px;}
+  .hero .av-arc{width:152px;height:152px;}
+  .hero .av-arc.two{width:142px;height:142px;}
+  .p-grade b{font-size:30px;}
+}
+@media(prefers-reduced-motion:reduce){
+  .p-skel i{animation:none;}
+  #result > .card{animation:none;}
+}

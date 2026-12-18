@@ -1,14 +1,108 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#071219">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1120">
 <title>星盘 · 原神 / 星铁面板评分</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/terminal.css">
+<link rel="stylesheet" href="css/extra.css">
 </head>
-<body data-game="gs">
+<body data-game="genshin">
+
+<div id="bgArt">
+  <img class="bg-img" id="bgA" alt="" referrerpolicy="no-referrer">
+  <img class="bg-img" id="bgB" alt="" referrerpolicy="no-referrer">
+  <div class="bg-veil" id="bgVeil"></div>
+</div>
+<div class="bg"><span class="glow"></span><span class="ring"></span><span class="slash"></span></div>
+
+<div class="wrap">
+  <div class="top">
+    <div class="emblem"><span>✦</span></div>
+    <div><div class="tt">星盘</div><div class="en" id="en">STAR PANEL / ARTIFACT SCORING</div></div>
+    <div class="top-actions"><span class="ver" id="ver">v1.0</span>
+      <button class="set-btn" id="helpBtn" aria-label="使用说明" title="使用说明">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6v.4"/><path d="M12 17.1h.01"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs"><button class="on" data-g="genshin">原神 #</button><button data-g="sr">星穹铁道 *</button></div>
+
+  <!-- UID 名片 -->
+  <div class="namecard" id="namecard">
+    <div class="nc-sheen"></div><div class="nc-flash"></div>
+    <div class="nc-corners"><i></i><i></i><i></i><i></i></div>
+    <span class="nc-mote m1"></span><span class="nc-mote m2"></span><span class="nc-mote m3"></span><span class="nc-mote m4"></span>
+    <div class="nc-mark"></div>
+    <div class="nc-top"><span class="lb" id="ncLabel">UID CARD / 提瓦特名片</span><span class="sv" id="ncSrv">未查询</span></div>
+    <div class="nc-main">
+      <div class="nc-left">
+        <div class="nc-uid-lb">UID</div>
+        <div class="nc-uid" id="ncUid">— — — — — — — — —</div>
+        <div class="nc-rule"></div>
+        <div class="nc-name"><span id="ncName">未连接</span><span id="ncLv">—</span></div>
+        <div class="nc-carden" id="ncCardEn">AWAITING SIGNAL</div>
+        <div class="nc-sign" id="ncSign">「输入 UID，读取角色面板。」</div>
+        <div class="nc-stats" id="ncStats"></div>
+      </div>
+      <div class="nc-right">
+        <div class="av" id="avWrap" data-frame="arc">
+          <div class="av-glow"></div>
+          <div class="av-fx" id="avFx"></div>
+          <svg class="av-arc" viewBox="0 0 200 200" aria-hidden="true"><defs>
+            <linearGradient id="arcg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#6ec8ff" stop-opacity="0"/>
+              <stop offset=".18" stop-color="#7ee8ff"/><stop offset=".42" stop-color="#b18cff"/>
+              <stop offset=".66" stop-color="#ff8fd0"/><stop offset=".86" stop-color="#ffd58a"/>
+              <stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></linearGradient>
+            <filter id="arcblur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="4.2"/></filter>
+          </defs>
+            <circle cx="100" cy="100" r="94" fill="none" stroke="var(--line)" stroke-width="1" stroke-dasharray="1 9" opacity=".35"/>
+            <g class="glimmer">
+              <circle cx="100" cy="100" r="94" fill="none" stroke="url(#arcg)" stroke-width="8.5" stroke-dasharray="238 352" stroke-linecap="round" filter="url(#arcblur)" opacity=".85"/>
+              <circle cx="100" cy="100" r="94" fill="none" stroke="url(#arcg)" stroke-width="3.4" stroke-dasharray="238 352" stroke-linecap="round"/>
+            </g>
+          </svg>
+          <svg class="av-arc two" viewBox="0 0 200 200" aria-hidden="true"><defs>
+            <linearGradient id="arcg2" x1="1" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffe6a8"/><stop offset=".5" stop-color="#6fe6ff"/>
+              <stop offset="1" stop-color="#d58cff" stop-opacity="0"/></linearGradient>
+            <filter id="arcblur2" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3"/></filter>
+          </defs>
+            <circle cx="100" cy="100" r="94" fill="none" stroke="url(#arcg2)" stroke-width="5" stroke-dasharray="92 498" stroke-linecap="round" filter="url(#arcblur2)" opacity=".8"/>
+            <circle cx="100" cy="100" r="94" fill="none" stroke="url(#arcg2)" stroke-width="2.2" stroke-dasharray="92 498" stroke-linecap="round"/>
+          </svg>
+          <div class="av-core">
+            <img class="av-img" id="ncFace" alt="" referrerpolicy="no-referrer">
+            <div class="av-el" id="ncEl" style="display:none"></div>
+            <div class="av-plate"><div class="n" id="ncPlateName">星盘</div><div class="e" id="ncPlateSub">STANDBY</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <div class="pane pane-left">
+      <div class="sec"><span class="dia"></span><b>角色列阵</b><em id="rosterNote">—</em></div>
+      <div class="menu" id="menu"></div>
+      <div class="cmd"><div class="box"><span class="ps">&gt;</span>
+        <input id="cmdInput" placeholder="输入 9 位 UID" inputmode="numeric" autocomplete="off" maxlength="9"/></div>
+        <button id="sendBtn">查询</button></div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="pane pane-right"><div class="result" id="result"></div></div>
+  </div>
+
+  <div class="foot">— 星盘 · 算法同 miao-plugin · 数据来自 Enka / mihomo —</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div id="legacy" hidden aria-hidden="true" style="display:none">
 <header class="appbar">
   <a class="brand" href="#" aria-label="首页">
     <span class="brand-mark">星</span>
@@ -25,7 +119,7 @@
 
   <form class="uid-form" id="uid-form" autocomplete="off">
     <label class="uid-label" for="uid-input">UID</label>
-    <input id="uid-input" inputmode="numeric" pattern="[0-9]*" maxlength="9" placeholder="输入 9 位 UID" value="209668948">
+    <input id="uid-input" inputmode="numeric" pattern="[0-9]*" maxlength="9" placeholder="输入 9 位 UID">
     <button type="submit" id="btn-query">查询</button>
   </form>
 
@@ -225,12 +319,14 @@
   </div>
 </dialog>
 
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+</div>
 
 <script defer src="js/template-web.js"></script>
 <script defer src="js/miao-core.js"></script>
 <script defer src="js/html2canvas.min.js"></script>
 <script defer src="js/panel.js"></script>
 <script defer src="js/app.js"></script>
+<script defer src="js/term.js"></script>
 </body>
 </html>

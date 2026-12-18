@@ -98,6 +98,9 @@ async function boot () {
     updateCodexFilters()
     renderCodex()
     layoutFrame()
+    window.__appReady = true
+    window.dispatchEvent(new Event('app:ready'))
+    if (!$('#uid-input')) return
     const preset = ($('#uid-input').value || '').trim()
     if (/^\d{9}$/.test(preset)) queryUid(preset).catch(() => {})
   } catch (e) {
@@ -143,11 +146,15 @@ async function loadProfileTemplate (file) {
 /* ---------------- 状态与提示 ---------------- */
 function setStatus (kind, text) {
   const dot = $('#status-dot')
-  dot.className = 'status-dot' + (kind ? ' ' + kind : '')
-  $('#uid-status').textContent = text
+  if (dot) dot.className = 'status-dot' + (kind ? ' ' + kind : '')
+  const st = $('#uid-status')
+  if (st) st.textContent = text
+  if (typeof window.__uiStatus === 'function') window.__uiStatus(kind, text)
 }
 function toast (msg, isErr = false) {
+  if (typeof window.__uiToast === 'function') { window.__uiToast(msg, isErr); return }
   const el = $('#toast')
+  if (!el) return
   el.textContent = msg
   el.className = 'toast show' + (isErr ? ' err' : '')
   clearTimeout(el._t)
@@ -219,6 +226,8 @@ async function queryUid (uid = ($('#uid-input').value || '').trim()) {
     // 先记住 uid：后面 parsePlayer -> scoreEntry 拼 lolomi 伤害图链接时要用到
     state.uid = uid
     const parsed = isSr ? parseSr(payload) : parsePlayer(payload)
+    state.nickname = parsed.nickname || ''
+    state.level = parsed.level || ''
     if (!parsed.entries.length) {
       setStatus('err', '没有可读角色')
       toast('该 UID 没有公开角色详情，请在游戏内开启「显示角色详情」', true)
@@ -847,6 +856,7 @@ function selectEntry (name) {
   $('#stat-rule').textContent = e.rule || '—'
   renderScoreImage(e)
   if (typeof renderPanelCard === 'function') renderPanelCard(e)
+  if (typeof window.__onPanel === 'function') window.__onPanel(e)
   // 伤害表：已算过的直接随上面这次渲染带出去；没算过的后台算好再补一次渲染
   if (!e.dmgCalc) {
     computeDmg(e).then((dmg) => {
@@ -1461,3 +1471,10 @@ function bindEvent () {
 }
 
 document.addEventListener('DOMContentLoaded', boot)
+
+/* ---------------- 对外接口（终端风格外壳 js/term.js 使用） ---------------- */
+window.__APP__ = {
+  state, DATA, toast, faceOf, queryUid, selectEntry, getEntry,
+  buildProxyUrl, proxyUrls, fetchEnka, fetchSr, parsePlayer, parseSr, scoreEntry,
+  charsOf, renderPanelCard: (e) => (typeof renderPanelCard === 'function' ? renderPanelCard(e) : null)
+}
