@@ -855,7 +855,7 @@ function selectEntry (name) {
   gradeEl.className = 'grade-text grade-' + (e.grade || 'X')
   $('#stat-rule').textContent = e.rule || '—'
   renderScoreImage(e)
-  if (typeof renderPanelCard === 'function') renderPanelCard(e)
+  if (typeof renderPanelCard === 'function' && !window.__shellOwnsCard) renderPanelCard(e)
   if (typeof window.__onPanel === 'function') window.__onPanel(e)
   // 伤害表：已算过的直接随上面这次渲染带出去；没算过的后台算好再补一次渲染
   if (!e.dmgCalc) {
@@ -955,6 +955,65 @@ async function computeDmg (e) {
 
 /* ---------------- 面板渲染 ---------------- */
 let rafId = 0
+
+/* 单独产出某视图的完整 HTML（给新外壳 js/term.js 用，不碰老 DOM） */
+function buildViewHtml (mode, e) {
+  const isSr = state.game === 'sr'
+  const isProfile = mode === 'profile' && !isSr
+  const isDmg = mode === 'dmg' && !isSr
+  const tpl = isDmg ? state.tplDmg : (isProfile ? state.tplProfile : state.tpl)
+  if (!tpl || !e || !e.detail) return null
+  const p = e.profile || {}
+  const data = {
+      _res_path: 'assets/',
+      _miao_path: 'assets/',
+      _imgUrl: (img = '') => (/^[a-z][a-z0-9+.-]*:/i.test(img) ? img : `assets/${img}`),
+      elem: e.char.elem,
+      element: e.char.elem,
+      mode: (isProfile || isDmg) ? 'profile' : 'default',
+      game: state.game,
+      uid: state.uid || '手动录入',
+      splash: p.costumeSplash,
+      imgs: p.imgs,
+      data: p,
+      attr: p.attr,
+      weapon: p.weapon,
+      talent: p.talent,
+      costume: '',
+      artisDetail: e.detail,
+      artisKeyTitle: MiaoCore.ArtisMark.getKeyTitleMap(state.game),
+      mark: (w) => (w > 0 ? (46.6 * w / 100).toFixed(1) : '-'),
+      attrMap: isSr ? ((DATA.srArti && DATA.srArti.attrMap) || {}) : DATA.arti.attrMap,
+      charCfg: e.cfg,
+      dmgCalc: e.dmgCalc || {},
+      dmgImage: e.dmgImage || '',
+      sys: { scale: 'style="transform:scale(1.4545);transform-origin:0 0;width:660px"' },
+      copyright: 'Powered by miao-plugin · Yunzai-Bot · yenai-plugin'
+    }
+    let html
+    try {
+      html = template.render(tpl, data)
+      // srcdoc iframe 在部分手机 WebView 里 base 会退化成 about:srcdoc，
+      // 导致 assets/... 相对路径解析失败（文字在但图片全裂）。显式钉住基准 URL。
+      html = html.replace(/<head([^>]*)>/, (m, attrs) => `<head${attrs}><base href="${new URL('.', location.href).href}">`)
+      // 模板里的图片路径是中文（assets/meta-gs/character/胡桃/...），
+      // 先在上线前编码一遍，避免某些浏览器对非 ASCII 路径处理不一致。
+      html = html.replace(/url\((assets\/[^)]+)\)/g, (m, p) => {
+        if (/^[a-z][a-z0-9+.-]*:/i.test(p)) return m
+        const enc = p.split('/').map(encodeURIComponent).join('/')
+        return `url(${enc})`
+      })
+    } catch (err) {
+      console.error(err)
+      return null
+    }
+  return html
+}
+window.__viewHtml = function (mode) {
+  const e = state.selected ? getEntry(state.selected) : null
+  try { return buildViewHtml(mode, e) } catch (err) { console.error(err); return null }
+}
+
 function renderCurrentView (e) {
   cancelAnimationFrame(rafId)
   rafId = requestAnimationFrame(() => {
@@ -963,7 +1022,7 @@ function renderCurrentView (e) {
     const cardBox = $('#panel-card'), frameBox = $('#frame-box')
     if (cardBox) cardBox.style.display = isNative ? '' : 'none'
     if (frameBox) frameBox.style.display = isNative ? 'none' : ''
-    if (isNative && typeof renderPanelCard === 'function') renderPanelCard(e)
+    if (isNative && !window.__shellOwnsCard && typeof renderPanelCard === 'function') renderPanelCard(e)
     const isProfile = state.view === 'profile' && !isSr
     const isDmg = state.view === 'dmg' && !isSr
     const tpl = isDmg ? state.tplDmg : (isProfile ? state.tplProfile : state.tpl)
