@@ -5600,14 +5600,17 @@ var MiaoCore = (() => {
     }
   };
   var Meta = {
-    getMeta(game, type) {
-      let d = D();
-      if (type === "arti") return d.arti || {};
-      if (type === "artiSet") return d.artiSets || {};
-      return {};
+    getMeta(game, type, key) {
+      let d = D()
+      let ret = {}
+      if (type === 'arti') ret = d.arti || {}
+      else if (type === 'artiSet') ret = d.artiSets || {}
+      // 原 shim 忽略了第三个参数，而 ArtisMark 里是 Meta.getMeta(game,'arti','attrMap')[key]，
+      // 拿不到词条配置就退回 comma 格式，暴击率/暴伤/充能全都不带 %。
+      return key ? ret[key] : ret
     },
     getData() {
-      return false;
+      return false
     }
   };
   var Artifact = {

@@ -271,10 +271,23 @@ function parseRelic (eq) {
   const mainStat = flat.reliquaryMainstat || {}
   const mainKey = PROP_MAP[mainStat.mainPropId]
   if (!mainKey) return null
-  const attrs = (flat.reliquarySubstats || []).map((s) => ({
-    key: PROP_MAP[s.appendPropId],
-    value: Number(s.statValue) || 0
-  })).filter((a) => a.key && a.value > 0)
+  // 副词条按 key 合并：value 累加，upNum = 该词条出现（强化）次数，
+  // eff = 等效词条数（每个数值 / attrMap 里该词条单次平均值），
+  // miao 的 ArtisMark 用 eff 渲染词条那个小方块；不填就全是 '-'。
+  const am = (DATA.arti && DATA.arti.attrMap) || {}
+  const agg = new Map()
+  for (const s of (flat.reliquarySubstats || [])) {
+    const key = PROP_MAP[s.appendPropId]
+    const val = Number(s.statValue) || 0
+    if (!key || !(val > 0)) continue
+    const cur = agg.get(key) || { key, value: 0, upNum: 0, eff: 0 }
+    cur.value += val
+    cur.upNum += 1
+    const base = am[key] && am[key].value
+    if (base) cur.eff += val / base
+    agg.set(key, cur)
+  }
+  const attrs = [...agg.values()]
   return {
     idx,
     set,
@@ -519,6 +532,22 @@ function scoreEntry (e) {
       return it
     }
     allAttr.forEach(fmtAttr)
+    // 词条统计行开头那个小方块也是 eff（等效词条数），由五件圣遗物副词条汇总，
+    // 不填会全部显示 '-'；miao 展示时是 eff / 0.85，保留一位小数。
+    const effMap = {}
+    for (const pos in (e.artis || {})) {
+      const a = e.artis[pos]
+      for (const it of ((a && a.attrs) || [])) {
+        const cur = effMap[it.key] || (effMap[it.key] = { eff: 0, upNum: 0 })
+        cur.eff += it.eff || 0
+        cur.upNum += it.upNum || 0
+      }
+    }
+    allAttr.forEach((it) => {
+      if (!it || !it.key || !effMap[it.key]) return
+      it.upNum = effMap[it.key].upNum
+      it.eff = (effMap[it.key].eff / 0.85).toFixed(1)
+    })
     e.profile = profile
     buildProfileExtras(e, profile)
     e.cfg = cfg
