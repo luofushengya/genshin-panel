@@ -69,55 +69,28 @@
     img.src = src
   }
 
-  function renderNamecard (e) {
-    const st = A() ? A().state : null
-    if (!st) return
-    const g = GAME_LABEL[game]
-    const wrap = $('#namecard')
-    if (!wrap) return
-    $('#ncLabel').textContent = `UID CARD / ${g.sub}`
-    $('#ncSrv').textContent = st.entries && st.entries.length ? g.srv : '未查询'
-    $('#ncUid').textContent = uid || '000000000'
-    $('#ncName').textContent = st.nickname || (uid ? '旅行者' : '未连接')
-
-    // 选中角色的信息优先，没有就用最高分角色
-    const cur = e || (st.entries || [])[0]
-    if (!cur) {
-      $('#ncLv').textContent = '—'
-      $('#ncCardEn').textContent = 'AWAITING SIGNAL'
-      $('#ncSign').textContent = '「输入 UID，读取角色面板。」'
-      $('#ncStats').innerHTML = ''
-      $('#ncEl').style.display = 'none'
-      $('#ncPlateName').textContent = '匣中'
-      $('#ncPlateSub').textContent = 'STANDBY'
-      return
-    }
-    const isSr = (cur.game || game) === 'sr'
-    $('#ncLv').textContent = `${g.lv} ${st.level || '—'}`
-    $('#ncCardEn').textContent = `${g.en} / ${String(cur.char.name).toUpperCase()}`
-    const top = (st.entries || []).slice().sort((x, y) => (y.total || 0) - (x.total || 0))[0]
-    $('#ncSign').textContent = top ? `「最高 ${top.total} 分 · ${top.char.name}」` : '「—」'
-
-    const list = st.entries || []
-    const vals = list.map((x) => Number(x.total) || 0).filter((v) => v > 0)
-    const avg = vals.length ? (vals.reduce((s, v) => s + v, 0) / vals.length).toFixed(1) : '—'
-    $('#ncStats').innerHTML = `
-      <div><b>${list.length}</b><span>角色</span></div>
-      <div><b>${top ? top.total : '—'}</b><span>最高分</span></div>
-      <div><b>${avg}</b><span>均分</span></div>
-      <div><b>${top ? esc(top.grade) : '—'}</b><span>最高评级</span></div>`
-
-    // 名片头像保持源码自带头像，不随角色替换（用户要求）
-
-    const el = cur.char.elem || ''
-    const elCn = isSr ? (cur.char.elem || '') : ({ pyro: '火', hydro: '水', anemo: '风', electro: '雷', dendro: '草', cryo: '冰', geo: '岩', multi: '多' }[el] || '多')
-    const badge = $('#ncEl')
-    if (elCn) { badge.textContent = elCn.slice(0, 1); badge.style.display = '' } else badge.style.display = 'none'
-    if (isSr && cur.char.path) badge.title = cur.char.path
-
-    $('#ncPlateName').textContent = cur.char.name
-    $('#ncPlateSub').textContent = isSr ? 'HSR' : 'GENSHIN'
-    setBg(cur.char.name, isSr)
+  const CARD = {
+    gs: { label: 'UID CARD / 提瓦特名片', srv: '天空岛 · 国服', uid: '100862366', name: '一心净土', lv: 'WL 8',
+      en: 'ETERNITY / INAZUMA', sign: '「永恒，最接近天理。」', plate: '匣中', plateSub: 'STANDBY',
+      stats: [['428', '活跃天数'], ['612', '成就'], ['36/36', '深渊'], ['24', '五星角色']] },
+    sr: { label: 'UID CARD / 星穹名片', srv: '星槎海中枢 · 国服', uid: '800233114', name: '开拓者', lv: 'TL 70',
+      en: 'TRAILBLAZE / ASTRAL EXPRESS', sign: '「愿此行，终抵群星。」', plate: '匣中', plateSub: 'STANDBY',
+      stats: [['356', '活跃天数'], ['704', '成就'], ['36/36', '混沌'], ['21', '五星角色']] }
+  }
+  function renderNamecard () {
+    const c = CARD[game] || CARD.gs
+    if (!$('#namecard')) return
+    $('#ncLabel').textContent = c.label
+    $('#ncSrv').textContent = c.srv
+    $('#ncUid').textContent = c.uid
+    $('#ncName').textContent = c.name
+    $('#ncLv').textContent = c.lv
+    $('#ncCardEn').textContent = c.en
+    $('#ncSign').textContent = c.sign
+    $('#ncStats').innerHTML = c.stats.map((x) => '<div><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>').join('')
+    $('#ncEl').style.display = 'none'
+    $('#ncPlateName').textContent = c.plate
+    $('#ncPlateSub').textContent = c.plateSub
   }
 
   /* ---------------- 功能索引（左栏） ---------------- */
@@ -179,12 +152,21 @@
     { k: 'dmg', t: '伤害' }
   ]
   function mountViewSwitch () {
-    const row = $('#vsw')
-    if (!row) return
+    const card = $('#panel-card .cb')
+    if (!card) return
+    const hero = $('.hero', card)
+    let row = $('.vsw', card)
+    if (!hero) { if (row) row.remove(); return }
+    if (!row) {
+      row = document.createElement('div')
+      row.className = 'vsw'
+      if (hero.nextSibling) card.insertBefore(row, hero.nextSibling)
+      else card.appendChild(row)
+    }
     const isSr = game === 'sr'
     row.innerHTML = VIEW_BTNS.map((b) => {
       const on = view === b.k ? ' on' : ''
-      return `<button data-v="${b.k}" class="${on.trim()}"${isSr && b.k !== 'score' ? ' disabled' : ''}>${b.t}</button>`
+      return '<button data-v="' + b.k + '" class="' + on.trim() + '"' + (isSr && b.k !== 'score' ? ' disabled' : '') + '>' + b.t + '</button>'
     }).join('')
     $$('button', row).forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -196,6 +178,7 @@
       })
     })
   }
+
 
   /* ---------------- 旧渲染管线（综合 / 圣遗物 / 伤害 长图） ---------------- */
   const VIEW_META = {
@@ -350,7 +333,8 @@
       window.__SPLASH_LIST = (st.entries || []).map((x) => encodeURI(`assets/meta-${(x.game || game) === 'sr' ? 'sr' : 'gs'}/character/${x.char.name}/imgs/splash.webp`))
       view = 'panel'
       renderIndex()
-      renderNamecard(api.getEntry(st.selected))
+      const cur = st.selected ? api.getEntry(st.selected) : null
+      if (cur) setBg(cur.char.name, (cur.game || game) === 'sr')
     } catch (e) {
       emptyCard('接口不可达', 'LINK FAILED', [
         '代理暂时没响应，稍后重试。',
@@ -368,7 +352,7 @@
     ensureCardHost()
     if (view === 'panel' && typeof window.renderPanelCard === 'function') { window.renderPanelCard(e); mountViewSwitch() }
     renderIndex()
-    renderNamecard(e)
+    mountViewSwitch()
   }
 
   /* ---------------- 游戏切换 ---------------- */
@@ -429,6 +413,7 @@
     }
 
     renderChips()
+    renderNamecard()
     renderIndex()
     mountViewSwitch()
     const saved = (() => { try { return localStorage.getItem(LS_UID + 'gs') || '' } catch (e) { return '' } })()

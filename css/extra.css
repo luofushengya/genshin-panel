@@ -152,12 +152,11 @@
 
 /* UID 不换行（间距/字号全按源码） */
 .nc-uid{white-space:nowrap;}
-/* 名片头像下的三个视图键 */
-.nc-right{height:206px;}
-.nc-right>.vsw{position:absolute;left:0;right:0;bottom:-2px;display:flex;gap:5px;z-index:6;}
-.nc-right>.vsw button{flex:1;padding:5px 0;font:10px/1 var(--sans);letter-spacing:.5px;cursor:pointer;
+/* 角色面板头像下的三个视图键 */
   color:var(--ink);background:rgba(11,17,32,.72);border:1px solid var(--line);transition:.2s;}
-.nc-right>.vsw button:hover{background:rgba(174,120,255,.16);}
-.nc-right>.vsw button.on{color:#12101c;background:linear-gradient(100deg,var(--gold2),#ffe6f4);border-color:transparent;}
-.nc-right>.vsw button[disabled]{opacity:.35;cursor:not-allowed;}
-@media(max-width:520px){.nc-right{height:190px;}.nc-right>.vsw button{font-size:9px;padding:4px 0;}}
+.hero + .vsw{display:flex;gap:6px;justify-content:center;width:min(300px,84%);margin:-6px auto 12px;}
+.hero + .vsw button{flex:1;padding:5px 0;font:10px/1 var(--sans);letter-spacing:.5px;cursor:pointer;color:var(--ink);
+  background:rgba(11,17,32,.55);border:1px solid var(--line);transition:.2s;}
+.hero + .vsw button:hover{background:rgba(174,120,255,.18);}
+.hero + .vsw button.on{color:#12101c;background:linear-gradient(100deg,var(--gold2),#ffe6f4);border-color:transparent;}
+.hero + .vsw button[disabled]{opacity:.35;cursor:not-allowed;}
