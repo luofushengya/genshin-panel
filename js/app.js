@@ -42,7 +42,7 @@ const PROP_MAP = {
 const EQUIP_POS = { EQUIP_BRACER: 1, EQUIP_NECKLACE: 2, EQUIP_SHOES: 3, EQUIP_RING: 4, EQUIP_DRESS: 5 }
 
 const DATA = { chars: {}, artifact: { sets: {}, parts: {} }, arti: null, weapons: {}, artiSetId: {}, charMeta: {}, weaponDesc: {}, srChars: {}, srArtifact: { sets: {} }, srArti: null }
-const state = { game: 'gs', uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, tplProfile: null, tplDmg: null, view: 'native', busy: false, enemyLv: 103, enemyRes: 10, fetchedAt: 0 }
+const state = { game: 'gs', uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, tplProfile: null, tplDmg: null, view: 'native', busy: false, enemyLv: 103, enemyRes: 10, fetchedAt: 0, player: null, proxyTip: '' }
 
 /* ---------------- 星铁（sr） ---------------- */
 // mihomo 的遗器词条 type 带 Base 后缀，两种写法都要覆盖，漏一个整件遗器会被跳过
@@ -174,14 +174,11 @@ function buildProxyUrl (tpl, uid) {
 
 function proxyUrls (uid) {
   const enka = `https://enka.network/api/uid/${uid}`
-  const custom = customProxy()
-  const built = custom ? buildProxyUrl(custom, uid) : ''
+  // 同源接口优先，任何人填 UID 直接查，不需要配代理
   return [
     `api/enka?uid=${uid}`,
-    ...(built ? [built] : []),
     enka,
     `https://api.allorigins.win/raw?url=${encodeURIComponent(enka)}`,
-    `https://cors.eu.org/${enka}`,
     `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(enka)}`
   ]
 }
@@ -226,7 +223,8 @@ async function queryUid (uid = ($('#uid-input').value || '').trim()) {
     // 先记住 uid：后面 parsePlayer -> scoreEntry 拼 lolomi 伤害图链接时要用到
     state.uid = uid
     const parsed = isSr ? parseSr(payload) : parsePlayer(payload)
-    state.nickname = parsed.nickname || ''
+      state.nickname = parsed.nickname || ''
+    state.player = parsed.player || null
     state.level = parsed.level || ''
     if (!parsed.entries.length) {
       setStatus('err', '没有可读角色')
@@ -252,8 +250,9 @@ async function queryUid (uid = ($('#uid-input').value || '').trim()) {
 }
 
 function parsePlayer (payload) {
-  const nickname = payload.playerInfo && payload.playerInfo.nickname
-  const level = payload.playerInfo && payload.playerInfo.level
+  const pi = payload.playerInfo || {}
+  const nickname = pi.nickname
+  const level = pi.level
   const entries = []
   ;(payload.avatarInfoList || []).forEach((av) => {
     const e = parseAvatar(av)
@@ -261,7 +260,19 @@ function parsePlayer (payload) {
   })
   entries.forEach(scoreEntry)
   entries.sort((a, b) => (b.total || 0) - (a.total || 0))
-  return { nickname, level, entries }
+  const player = {
+    game: 'gs',
+    uid: payload.uid || '',
+    region: payload.region || '',
+    nickname: nickname || '',
+    level: level || 0,
+    worldLevel: pi.worldLevel || 0,
+    sign: pi.signature || '',
+    achv: pi.finishAchievementNum || 0,
+    tower: pi.towerFloorIndex ? (pi.towerFloorIndex + '-' + (pi.towerLevelIndex || 0)) : '',
+    chars: entries.length
+  }
+  return { nickname, level, entries, player }
 }
 
 function parseAvatar (av) {
@@ -386,7 +397,8 @@ function parseSrChar (c) {
       affix: Number(c.light_cone && c.light_cone.rank) || 1
     },
     artis: {},
-    source: 'mihomo'
+    source: 'mihomo',
+    raw: c
   }
   ;(c.relics || []).forEach((r) => {
     const idx = Number(r.type)
@@ -416,89 +428,128 @@ function parseSr (payload) {
   const entries = (payload.characters || []).map(parseSrChar).filter(Boolean)
   entries.forEach(scoreEntry)
   entries.sort((a, b) => (b.total || 0) - (a.total || 0))
-  return { nickname: p.nickname, level: p.level, entries }
+  const sp = p.space_info || {}
+  const mem = sp.memory_data || {}
+  const player = {
+    game: 'sr',
+    uid: p.uid || '',
+    region: '',
+    nickname: p.nickname || '',
+    level: p.level || 0,
+    worldLevel: p.world_level || 0,
+    sign: p.signature || '',
+    achv: sp.achievement_count || 0,
+    tower: mem.chaos_level ? (mem.chaos_level + '·' + (mem.chaos_star_count || 0) + '★') : '',
+    chars: sp.avatar_count || entries.length
+  }
+  return { nickname: p.nickname, level: p.level, entries, player }
 }
 
 // 星铁的面板对象（给 artis-mark 的 sr 分支用）：6 件遗器、光锥、不跑原神那套属性汇总
 function buildProfileSr (e) {
   const c = e.char
+  const raw = e.raw || {}
+  const SR_ATTR = { hp: 'hp', atk: 'atk', def: 'def', spd: 'speed', crit_rate: 'cpct',
+    crit_dmg: 'cdmg', break_damage: 'dmg', effect_hit: 'effPct', effect_res: 'effDef', heal_scaling: 'heal' }
+  const attr = {}
+  ;(raw.attributes || []).forEach((x) => {
+    const k = SR_ATTR[x.field]
+    if (!k) return
+    const v = x.display || String(x.value || '')
+    attr[k] = v
+    attr[k + 'Base'] = v
+    attr[k + 'Plus'] = ''
+  })
+  // 技能图标走同源 sricon 代理，缺图也不会报错
+  const icon = (p) => (p ? 'api/sricon?p=' + encodeURIComponent(p) : '')
+  const SKILL_KEY = { Normal: 'a', BPSkill: 'e', Ultimate: 'q', Talent: 't' }
+  const talent = {}
+  const imgs = { splash: '' }
+  ;(raw.skills || []).forEach((sk) => {
+    const k = SKILL_KEY[sk.type]
+    if (!k) return
+    talent[k] = { level: sk.level, original: sk.level, max: sk.max_level }
+    imgs[k] = icon(sk.icon)
+  })
+  ;(raw.rank_icons || []).forEach((p, i) => { imgs['cons' + (i + 1)] = icon(p) })
+  const splash = (state.game === 'sr' ? 'assets/meta-sr/' : 'assets/meta-gs/') + 'character/' +
+    encodeURIComponent(c.name) + '/imgs/splash.webp'
+  imgs.splash = splash
+  const lc = raw.light_cone || {}
+  const weapon = {
+    name: lc.name || (e.weapon && e.weapon.name) || '',
+    sName: lc.name || '',
+    level: lc.level || 80,
+    affix: lc.rank || (e.weapon && e.weapon.affix) || 1,
+    star: lc.rarity || 5,
+    img: icon(lc.preview || lc.icon),
+    splash: icon(lc.preview),
+    desc: { desc: (lc.desc || '') },
+    attrs: (() => {
+      const m = {}
+      ;(lc.attributes || []).forEach((x) => { if (m[x.field] === undefined) m[x.field] = x.display })
+      return { hp: m.hp || '', atk: m.atk || '', def: m.def || '' }
+    })()
+  }
   const char = {
-    id: c.id,
-    name: c.name,
-    abbr: c.abbr || c.name,
-    star: c.star,
-    elem: c.elem,
-    weapon: c.weapon,
-    game: 'sr',
-    isGs: false,
-    isSr: true,
-    isTraveler: false,
-    baseAttr: { hp: 1200, atk: 100, def: 100 },
+    id: c.id, name: c.name, abbr: c.abbr || c.name, star: c.star, elem: c.elem,
+    weapon: e.weapon && e.weapon.name, game: 'sr', isGs: false, isSr: true,
+    isTraveler: false, path: c.path,
+    baseAttr: { hp: 1200, atk: 600, def: 500 },
     getArtisCfg () { return (MiaoCore.rulesSr && MiaoCore.rulesSr[c.name]) || false },
     displayName: c.name
   }
   const artisMap = e.artis
-  const setsStore = setsOf('sr')
   const artis = {
-    artis: artisMap,
-    isGs: false,
-    isSr: true,
-    forEach (fn) {
-      for (let i = 1; i <= 6; i++) if (artisMap[i] && artisMap[i].name) fn(artisMap[i], i)
+    artis: artisMap, isGs: false, isSr: true,
+    forEach (fn) { for (let i = 1; i <= 6; i++) if (artisMap[i] && artisMap[i].name) fn(artisMap[i], i) },
+    getAllAttr () {
+      const sum = {}
+      const order = []
+      for (let i = 1; i <= 6; i++) {
+        const x = artisMap[i]
+        if (!x || !x.attrs) continue
+        x.attrs.forEach((v) => {
+          if (!v.key) return
+          if (!sum[v.key]) { sum[v.key] = 0; order.push(v.key) }
+          sum[v.key] += Number(v.value) || 0
+        })
+      }
+      let attrCfg = null
+      try { attrCfg = MiaoCore.ArtisMarkCfg.getCfg(artis._profile).attrs || null } catch (e) {}
+      const ret = order.map((key) => MiaoCore.ArtisMark.formatArti({ key, value: sum[key] }, attrCfg, false, 'sr'))
+        .filter((x) => x && x.key && x.value)
+      ret.sort((x, y) => (Number(y._mark) || 0) - (Number(x._mark) || 0))
+      return ret
     },
     getSetData () {
       const setCount = {}
-      const setStars = {}
-      Object.values(artisMap).forEach((a) => {
-        if (!a || !a.set) return
-        setCount[a.set] = (setCount[a.set] || 0) + 1
-        setStars[a.set] = Math.max(setStars[a.set] || 0, Number(a.star) || 5)
-      })
+      Object.values(artisMap).forEach((x) => { if (x && x.set) setCount[x.set] = (setCount[x.set] || 0) + 1 })
       const sets = {}
       const names = []
-      const imgs = []
+      const imgs2 = []
       const abbrs = []
       const abbrs2 = []
-      let star = 0
       for (const set in setCount) {
-        if (setCount[set] >= 2) {
-          const count = setCount[set] >= 4 ? 4 : 2
-          sets[set] = count
-          const s = setsStore[set]
-          const abbr = (s && s.abbr) || set
-          names.push(set)
-          imgs.push(`assets/meta-sr/artifact/${set}/arti-0.webp`)
-          star = Math.max(star, setStars[set] || 5)
-          abbrs.push(abbr + count)
-          abbrs2.push(set + count)
-        }
+        if (setCount[set] < 2) continue
+        const count = setCount[set] >= 4 ? 4 : 2
+        sets[set] = count
+        const cfg = DATA.srArtifact.sets[set]
+        names.push(set)
+        abbrs.push((cfg && cfg.abbr) || set)
+        imgs2.push(icon((cfg && cfg.icon) || ''))
+        abbrs2.push((cfg && cfg.abbr) || set)
       }
-      return {
-        sets, names, imgs, star,
-        abbrs: [...abbrs, ...abbrs2],
-        name: (abbrs.length > 1 || (abbrs2[0] || '').length > 7) ? abbrs.slice(0, 2).join('+') : abbrs2[0],
-        sName: abbrs.slice(0, 2).join('+')
-      }
-    },
-    is (check) {
-      const sets = artis.getSetData().abbrs || []
-      return check.split(',').some((s) => sets.includes(s))
-    },
-    hasArtis () { return Object.keys(artisMap).length > 0 },
-    getAllAttr () { return [] }
+      return { sets, names, imgs: imgs2, abbrs, abbrs2, star: 5 }
+    }
   }
-  const splash = `meta-sr/character/${c.name}/imgs/splash.webp`
   const profile = {
-    isProfile: true, isGs: false, isSr: true, game: 'sr',
-    uid: state.uid, elem: c.elem,
+    isProfile: true, game: 'sr', isGs: false, isSr: true, id: c.id, name: c.name,
+    uid: state.uid, elem: c.elem, path: c.path,
     level: e.level, cons: e.cons, exCons: false,
-    char, weapon: e.weapon || { name: '', affix: 1 },
-    attr: { mastery: 0 },
-    artis,
-    displayName: c.name,
-    costume: '',
-    costumeSplash: splash,
-    imgs: { splash },
+    char, weapon, attr, talent,
+    imgs, treeData: [], hsr_paths: c.path || '',
+    artis, displayName: c.name, costume: '', costumeSplash: '',
     hasData: true
   }
   profile.getArtisMark = () => MiaoCore.ArtisMark.getMarkDetail(profile, true)
@@ -959,7 +1010,7 @@ let rafId = 0
 /* 单独产出某视图的完整 HTML（给新外壳 js/term.js 用，不碰老 DOM） */
 function buildViewHtml (mode, e) {
   const isSr = state.game === 'sr'
-  const isProfile = mode === 'profile' && !isSr
+  const isProfile = mode === 'profile'
   const isDmg = mode === 'dmg' && !isSr
   const tpl = isDmg ? state.tplDmg : (isProfile ? state.tplProfile : state.tpl)
   if (!tpl || !e || !e.detail) return null

@@ -93,10 +93,11 @@ const API={auto:'https://t.alcy.cc/ysz',pc:'https://t.alcy.cc/ys',mob:'https://t
 const FF='https://img.likefirefly.com/like.Firefly';
 const FF_BAK='https://img.流萤.love/like.Firefly';
 const SR_EPS=[{id:'all',nm:'综合随机',url:FF+'?type=image&limit=safe'}];
-const ENDPOINTS=[{id:'auto',nm:'全部立绘'}];
+const ENDPOINTS=[{id:'auto',nm:'原神自适应'},{id:'pc',nm:'原神横图'},{id:'mob',nm:'原神竖图'},
+  {id:'anime',nm:'二次元'},{id:'moe',nm:'萌系'}];
 const SOURCES={
- randGs:{nm:'随机立绘',host:'本地素材',link:'#',eps:ENDPOINTS},
- randSr:{nm:'随机立绘',host:'本地素材',link:'#',eps:ENDPOINTS}
+ randGs:{nm:'原神随机壁纸',host:'栗次元 API',link:'https://t.alcy.cc/',eps:ENDPOINTS},
+ randSr:{nm:'星铁随机壁纸',host:'like.Firefly 综合图库',link:'https://img.likefirefly.com/api.html',eps:SR_EPS}
 };
 const FX=[
  {id:'aurora',nm:'星海极光',pv:'pv-aurora'},
@@ -162,11 +163,13 @@ function updateApiTag(){
 /* 源地址：原神按端点，星铁单端点 */
 /* 源地址：按端点构造，缓存破坏参数失败时自动退回纯净 URL */
 function sourceUrls(){
- const list=(window.__SPLASH_LIST||[]).filter(Boolean);
- if(!list.length)return [];
- const out=[];
- for(let i=0;i<3&&i<list.length;i++) out.push(list[Math.floor(Math.random()*list.length)]);
- return [...new Set(out)];
+ const s=src(), ep=s.eps.find(e=>e.id===AP.endpoint)||s.eps[0];
+ const base=ep.url||API[ep.id];
+ const q=base.includes('?')?'&':'?';
+ const bust=q+'_t='+apiVer+'&_r='+Math.random().toString(36).slice(2,8);
+ const list=[base+bust,base];
+ if(AP.theme==='randSr')list.push(FF_BAK+'?type=image&limit=safe'+bust);
+ return [...new Set(list)];
 }
 /* 随机 API 壁纸 */
 function loadApi(bump){

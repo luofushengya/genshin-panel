@@ -82,20 +82,32 @@
       en: 'TRAILBLAZE / ASTRAL EXPRESS', sign: '「愿此行，终抵群星。」', plate: '匣中', plateSub: 'STANDBY',
       stats: [['356', '活跃天数'], ['704', '成就'], ['36/36', '混沌'], ['21', '五星角色']] }
   }
-  function renderNamecard () {
+  const REGION_CN = { CN: '国服', cn_gf01: '天空岛 · 国服', cn_qd01: '世界树 · 国服', os_usa: '美服',
+    os_euro: '欧服', os_asia: '亚服', os_cht: '台港澳服', OS: '国际服' }
+  // 有查询结果就灌真实玩家信息，没有才用示例卡
+  function renderNamecard (p) {
     const c = CARD[game] || CARD.gs
     if (!$('#namecard')) return
-    $('#ncLabel').textContent = c.label
-    $('#ncSrv').textContent = c.srv
-    $('#ncUid').textContent = c.uid
-    $('#ncName').textContent = c.name
-    $('#ncLv').textContent = c.lv
-    $('#ncCardEn').textContent = c.en
-    $('#ncSign').textContent = c.sign
-    $('#ncStats').innerHTML = c.stats.map((x) => '<div><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>').join('')
+    const g = (p && p.game) || game
+    const sr = g === 'sr'
+    const has = !!(p && (p.uid || p.nickname))
+    const lv = has ? ((sr ? 'TL ' : 'AR ') + (p.level || '?') + (p.worldLevel ? ' · WL ' + p.worldLevel : '')) : c.lv
+    const stats = has
+      ? (sr
+        ? [[String(p.achv || 0), '成就'], [p.tower || '—', '混沌'], [String(p.chars || 0), '角色'], [String(p.worldLevel || '—'), '均衡等级']]
+        : [[String(p.achv || 0), '成就'], [p.tower || '—', '深渊'], [String(p.chars || 0), '角色'], [String(p.worldLevel || '—'), '世界等级']])
+      : c.stats
+    $('#ncLabel').textContent = sr ? 'UID CARD / 星穹名片' : 'UID CARD / 提瓦特名片'
+    $('#ncSrv').textContent = has ? (sr ? '星穹铁道 · 国服' : (REGION_CN[p.region] || '国服')) : c.srv
+    $('#ncUid').textContent = has ? (p.uid || '000000000') : c.uid
+    $('#ncName').textContent = has ? (p.nickname || '旅行者') : c.name
+    $('#ncLv').textContent = lv
+    $('#ncCardEn').textContent = has ? ((p.region || '').toUpperCase() + ' / ' + (sr ? 'ASTRAL EXPRESS' : 'TEYVAT')) : c.en
+    $('#ncSign').textContent = has ? (p.sign || (sr ? '「愿此行，终抵群星。」' : '「旅途愉快。」')) : c.sign
+    $('#ncStats').innerHTML = stats.map((x) => '<div><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>').join('')
     $('#ncEl').style.display = 'none'
     $('#ncPlateName').textContent = c.plate
-    $('#ncPlateSub').textContent = c.plateSub
+    $('#ncPlateSub').textContent = has ? 'ONLINE' : c.plateSub
   }
 
   /* ---------------- 功能索引（左栏） ---------------- */
@@ -201,7 +213,7 @@
           <div class="r"><span class="k">4</span><span class="v">顶部切游戏</span></div>
         </div>
         <div class="sub">SOURCE / 数据</div>
-        <p class="p-note" style="padding:0">原神走 <b>Enka.Network</b>，星铁走 <b>mihomo</b> 解析接口，均经本站同源代理转发。角色详情需在游戏内开启「显示角色详情」。</p>
+        <p class="p-note" style="padding:0">原神走 <b>Enka.Network</b>，星铁走 <b>mihomo</b> 解析接口，都由本站接口直接转发，填 UID 就能查。角色详情需在游戏内开启「显示角色详情」。</p>
         <div class="sub">SCORE / 评分</div>
         <p class="p-note" style="padding:0">算法取自 miao-plugin：权重 100 的词条理论最高 46.6 分，沙杯冠附加 25% 主词条分，按位置理论上限归一化到 66 分，主词条非最优按权重差扣减最多 50%。</p>
       </div></div>`
@@ -238,7 +250,7 @@
       if (cur) setBg(cur.char.name, (cur.game || game) === 'sr')
     } catch (e) {
       emptyCard('接口不可达', 'LINK FAILED', [
-        '代理暂时没响应，稍后重试。',
+        '接口暂时没响应，稍后重试。',
         '也可以刷新页面重新连接。'
       ])
     } finally {
@@ -250,6 +262,8 @@
   /* ---------------- app.js 回调 ---------------- */
   window.__onPanel = (e) => {
     if (!e) return
+    const st = A() ? A().state : null
+    renderNamecard(st && st.player)
     if (view === 'panel') { renderCard(); return }
     renderIndex()
   }
@@ -373,7 +387,7 @@
       + '<div><div class="t">' + esc(meta.t) + '</div><div class="en">' + esc(meta.en) + ' · ' + esc(st.selected) + '</div></div></div>'
       + '<div class="cb"><div class="vsw">' + VIEW_BTNS.map((b) => {
         const on = cardMode === b.k ? ' on' : ''
-        return '<button data-v="' + b.k + '" class="' + on.trim() + '"' + (isSr && b.k !== 'score' ? ' disabled' : '') + '>' + b.t + '</button>'
+        return '<button data-v="' + b.k + '" class="' + on.trim() + '"' + (isSr && b.k === 'dmg' ? ' disabled' : '') + '>' + b.t + '</button>'
       }).join('') + '</div>'
       + '<div class="chswitch">' + facesHtml() + '</div>'
       + '<div class="p-frame" id="p-frame"></div>'
@@ -381,15 +395,49 @@
     frameMount($('#p-frame'), html, meta.t)
   }
 
-  function saveShot () {
-    const api = A()
-    const st = api ? api.state : null
-    const fr = $('#p-iframe')
-    if (!fr || !st || !window.html2canvas) return toast('导出不可用', true)
+  // 导出：按 992 宽重新排一遍（不受卡片里等比缩放影响），等图片解码完再截
+  async function saveShot () {
+    const st = A() ? A().state : null
+    if (!st || !window.html2canvas) return toast('导出不可用', true)
+    const html = window.__viewHtml(cardMode)
+    if (!html) return toast('没有可导出的内容', true)
     toast('正在出图…')
-    window.html2canvas(fr.contentDocument.body, { scale: 2, backgroundColor: '#141018', useCORS: true })
-      .then((c) => { const a = document.createElement('a'); a.download = (st.selected || 'moxia') + '.png'; a.href = c.toDataURL('image/png'); a.click() })
-      .catch(() => toast('出图失败', true))
+    const box = document.createElement('div')
+    box.style.cssText = 'position:fixed;left:-12000px;top:0;width:992px;background:#141018;z-index:-1'
+    const f = document.createElement('iframe')
+    f.style.cssText = 'width:992px;height:2400px;border:0;display:block'
+    document.body.appendChild(box)
+    box.appendChild(f)
+    try {
+      await new Promise((r) => { f.onload = r; f.srcdoc = html })
+      const d = f.contentDocument
+      await new Promise((r) => setTimeout(r, 350))
+      // 图片没 decode 完截出来就是模糊/空白
+      const imgs = Array.from(d.images || [])
+      await Promise.race([
+        Promise.all(imgs.map((im) => im.complete ? 0 : new Promise((r) => { im.onload = r; im.onerror = r }))),
+        new Promise((r) => setTimeout(r, 4000))
+      ])
+      try { await d.fonts.ready } catch (e) {}
+      const el = d.querySelector('.elem-layout') || d.body
+      const W = Math.max(el.scrollWidth, el.getBoundingClientRect().width) || 992
+      const H = Math.max(el.scrollHeight, el.getBoundingClientRect().height) || 1600
+      const scale = Math.min(3, Math.max(2, (window.devicePixelRatio || 1) * 1.5))
+      const canvas = await window.html2canvas(el, {
+        scale, backgroundColor: '#141018', useCORS: true, allowTaint: false, logging: false,
+        width: W, height: H, windowWidth: W, windowHeight: H
+      })
+      const a = document.createElement('a')
+      a.download = (st.selected || 'moxia') + '-' + cardMode + '.png'
+      a.href = canvas.toDataURL('image/png')
+      a.click()
+      toast('图存好了')
+    } catch (err) {
+      console.error(err)
+      toast('出图失败', true)
+    } finally {
+      box.remove()
+    }
   }
 
   function bind () {
@@ -400,7 +448,7 @@
       const vb = ev.target.closest('.vsw button')
       if (vb) {
         const k = vb.dataset.v
-        if (game === 'sr' && k !== 'score') return toast('星铁目前只有评分图', true)
+        if (game === 'sr' && k === 'dmg') return toast('星铁的伤害面板还没接', true)
         cardMode = k
         return renderCard()
       }
