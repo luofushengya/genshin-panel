@@ -41,29 +41,61 @@ const PROP_MAP = {
 }
 const EQUIP_POS = { EQUIP_BRACER: 1, EQUIP_NECKLACE: 2, EQUIP_SHOES: 3, EQUIP_RING: 4, EQUIP_DRESS: 5 }
 
-const DATA = { chars: {}, artifact: { sets: {}, parts: {} }, arti: null, weapons: {}, artiSetId: {}, charMeta: {}, weaponDesc: {} }
-const state = { uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, tplProfile: null, tplDmg: null, view: 'score', busy: false, enemyLv: 103, enemyRes: 10, fetchedAt: 0 }
+const DATA = { chars: {}, artifact: { sets: {}, parts: {} }, arti: null, weapons: {}, artiSetId: {}, charMeta: {}, weaponDesc: {}, srChars: {}, srArtifact: { sets: {} }, srArti: null }
+const state = { game: 'gs', uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, tplProfile: null, tplDmg: null, view: 'score', busy: false, enemyLv: 103, enemyRes: 10, fetchedAt: 0 }
+
+/* ---------------- 星铁（sr） ---------------- */
+// mihomo 的遗器词条 type 带 Base 后缀，两种写法都要覆盖，漏一个整件遗器会被跳过
+const SR_PROP = {
+  HPDelta: 'hpPlus', HPAddedRatio: 'hp',
+  AttackDelta: 'atkPlus', AttackAddedRatio: 'atk',
+  DefenceDelta: 'defPlus', DefenceAddedRatio: 'def',
+  SpeedDelta: 'speed', CriticalChance: 'cpct', CriticalDamage: 'cdmg',
+  CriticalChanceBase: 'cpct', CriticalDamageBase: 'cdmg',
+  SPRatioBase: 'recharge', StatusProbability: 'effPct', StatusResistance: 'effDef',
+  StatusProbabilityBase: 'effPct', StatusResistanceBase: 'effDef',
+  BreakDamageAddedRatioBase: 'stance', HealRatioBase: 'heal',
+  BreakDamageAddedRatio: 'stance',
+  PhysicalAddedRatio: 'dmg', FireAddedRatio: 'dmg', IceAddedRatio: 'dmg',
+  ThunderAddedRatio: 'dmg', WindAddedRatio: 'dmg', QuantumAddedRatio: 'dmg', ImaginaryAddedRatio: 'dmg'
+}
+// 星铁这边没有「元素/武器类型」这套原神常量，用名字直接当显示值
+const SR_ELEMS = ['物理', '火', '冰', '雷', '风', '量子', '虚数']
+const SR_PATHS = ['毁灭', '巡猎', '智识', '同谐', '虚无', '存护', '丰饶', '记忆']
+
+function charsOf () { return state.game === 'sr' ? DATA.srChars : DATA.chars }
+function setsOf (game = state.game) { return game === 'sr' ? DATA.srArtifact.sets : DATA.artifact.sets }
+function faceOf (name, game = state.game) {
+  return game === 'sr'
+    ? `assets/meta-sr/character/${name}/imgs/face.webp`
+    : `assets/meta-gs/character/${name}/imgs/face.webp`
+}
 
 /* ---------------- 启动 ---------------- */
 async function boot () {
   try {
-    const [chars, artifact, arti, weapons, artiSetId, charMeta, weaponDesc] = await Promise.all([
+    const [chars, artifact, arti, weapons, artiSetId, charMeta, weaponDesc, srChars, srArtifact, srArti] = await Promise.all([
       fetch('data/chars.json').then((r) => r.json()),
       fetch('data/artifact.json').then((r) => r.json()),
       fetch('data/arti-meta.json').then((r) => r.json()),
       fetch('data/weapons.json').then((r) => r.json()).catch(() => ({})),
       fetch('data/arti-setid.json').then((r) => r.json()).catch(() => ({})),
       fetch('data/char-meta.json').then((r) => r.json()).catch(() => ({})),
-      fetch('data/weapon-desc.json').then((r) => r.json()).catch(() => ({}))
+      fetch('data/weapon-desc.json').then((r) => r.json()).catch(() => ({})),
+      fetch('data/sr-chars.json').then((r) => r.json()).catch(() => ({})),
+      fetch('data/sr-artifact.json').then((r) => r.json()).catch(() => ({ sets: {} })),
+      fetch('data/sr-arti-meta.json').then((r) => r.json()).catch(() => null)
     ])
-    Object.assign(DATA, { chars, artifact, arti, weapons, artiSetId, charMeta, weaponDesc })
-    globalThis.__MIAO_DATA__ = { arti, artifact }
+    Object.assign(DATA, { chars, artifact, arti, weapons, artiSetId, charMeta, weaponDesc, srChars, srArtifact, srArti })
+    // miao-core 打包时把元数据抽成了外部注入（原神 + 星铁都在这里），不注入星铁评分会报 undefined
+    globalThis.__MIAO_DATA__ = { arti, artifact, srArti, srArtifact }
     state.tpl = await loadTemplate()
     state.tplProfile = await loadProfileTemplate()
     // 伤害面板 = 综合面板去掉圣遗物卡片、保留总分与词条统计，下面是伤害表 + Buff 列表
     state.tplDmg = await loadProfileTemplate('assets/character/profile-dmg.html')
     buildManualForms()
     bindEvent()
+    updateCodexFilters()
     renderCodex()
     layoutFrame()
     const preset = ($('#uid-input').value || '').trim()
@@ -182,10 +214,11 @@ async function queryUid (uid = ($('#uid-input').value || '').trim()) {
   btn.textContent = '查询中'
   setStatus('busy', '正在拉取面板…')
   try {
-    const payload = await fetchEnka(uid)
+    const isSr = state.game === 'sr'
+    const payload = isSr ? await fetchSr(uid) : await fetchEnka(uid)
     // 先记住 uid：后面 parsePlayer -> scoreEntry 拼 lolomi 伤害图链接时要用到
     state.uid = uid
-    const parsed = parsePlayer(payload)
+    const parsed = isSr ? parseSr(payload) : parsePlayer(payload)
     if (!parsed.entries.length) {
       setStatus('err', '没有可读角色')
       toast('该 UID 没有公开角色详情，请在游戏内开启「显示角色详情」', true)
@@ -201,7 +234,7 @@ async function queryUid (uid = ($('#uid-input').value || '').trim()) {
     selectEntry(state.selected)
   } catch (e) {
     setStatus('err', '接口不可达')
-    toast('拉取失败：Enka 接口暂时不可达，可在「手动录入 → 粘贴 Enka JSON」导入', true)
+    toast('拉取失败：接口暂时不可达，可稍后重试', true)
   } finally {
     state.busy = false
     btn.disabled = false
@@ -303,6 +336,166 @@ function parseRelic (eq) {
 }
 
 /* ---------------- 评分（miao-plugin 算法） ---------------- */
+/* ---------------- 星铁：拉取与解析 ---------------- */
+async function fetchSr (uid) {
+  const custom = buildProxyUrl(customProxy() || '', uid)
+  const urls = [
+    custom ? custom + (custom.includes('?') ? '&' : '?') + 'game=sr' : '',
+    `https://api.mihomo.me/sr_info_parsed/${uid}?lang=chs`
+  ].filter(Boolean)
+  for (const url of urls) {
+    try {
+      const ctrl = new AbortController()
+      const timer = setTimeout(() => ctrl.abort(), 25000)
+      const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' })
+      clearTimeout(timer)
+      if (!res.ok) continue
+      const json = await res.json()
+      if (json && (json.player || json.characters)) return json
+    } catch (e) { /* 下一条通道 */ }
+  }
+  throw new Error('接口不可达')
+}
+
+// mihomo 的百分比字段 value 是小数（0.0648），要 ×100 才和 miao 的口径一致
+function parseSrNum (v, isPct) {
+  const n = Number(v) || 0
+  return isPct ? +(n * 100).toFixed(1) : +(n).toFixed(1)
+}
+
+function parseSrChar (c) {
+  const info = DATA.srChars[String(c.id)]
+  if (!info) return null
+  const entry = {
+    game: 'sr', char: info,
+    level: Number(c.level) || 80,
+    cons: Number(c.rank) || 0,
+    mastery: 0,
+    weapon: {
+      name: (c.light_cone && c.light_cone.name) || '',
+      affix: Number(c.light_cone && c.light_cone.rank) || 1
+    },
+    artis: {},
+    source: 'mihomo'
+  }
+  ;(c.relics || []).forEach((r) => {
+    const idx = Number(r.type)
+    if (!idx) return
+    const set = r.set_name
+    const mainAffix = r.main_affix || {}
+    const mainKey = SR_PROP[mainAffix.type]
+    if (!set || !mainKey) return
+    const setInfo = DATA.srArtifact.sets[set]
+    entry.artis[idx] = {
+      idx, set, game: 'sr',
+      name: (setInfo && setInfo.idxs && setInfo.idxs[idx]) || r.name || `${set}·${idx}`,
+      level: Number(r.level) || 15,
+      star: Number(r.rarity) || 5,
+      main: { key: mainKey, value: parseSrNum(mainAffix.value, mainAffix.percent) },
+      attrs: (r.sub_affix || []).map((x) => ({
+        key: SR_PROP[x.type],
+        value: parseSrNum(x.value, x.percent)
+      })).filter((a) => a.key && a.value > 0)
+    }
+  })
+  return entry
+}
+
+function parseSr (payload) {
+  const p = payload.player || {}
+  const entries = (payload.characters || []).map(parseSrChar).filter(Boolean)
+  entries.forEach(scoreEntry)
+  entries.sort((a, b) => (b.total || 0) - (a.total || 0))
+  return { nickname: p.nickname, level: p.level, entries }
+}
+
+// 星铁的面板对象（给 artis-mark 的 sr 分支用）：6 件遗器、光锥、不跑原神那套属性汇总
+function buildProfileSr (e) {
+  const c = e.char
+  const char = {
+    id: c.id,
+    name: c.name,
+    abbr: c.abbr || c.name,
+    star: c.star,
+    elem: c.elem,
+    weapon: c.weapon,
+    game: 'sr',
+    isGs: false,
+    isSr: true,
+    isTraveler: false,
+    baseAttr: { hp: 1200, atk: 100, def: 100 },
+    getArtisCfg () { return (MiaoCore.rulesSr && MiaoCore.rulesSr[c.name]) || false },
+    displayName: c.name
+  }
+  const artisMap = e.artis
+  const setsStore = setsOf('sr')
+  const artis = {
+    artis: artisMap,
+    isGs: false,
+    isSr: true,
+    forEach (fn) {
+      for (let i = 1; i <= 6; i++) if (artisMap[i] && artisMap[i].name) fn(artisMap[i], i)
+    },
+    getSetData () {
+      const setCount = {}
+      const setStars = {}
+      Object.values(artisMap).forEach((a) => {
+        if (!a || !a.set) return
+        setCount[a.set] = (setCount[a.set] || 0) + 1
+        setStars[a.set] = Math.max(setStars[a.set] || 0, Number(a.star) || 5)
+      })
+      const sets = {}
+      const names = []
+      const imgs = []
+      const abbrs = []
+      const abbrs2 = []
+      let star = 0
+      for (const set in setCount) {
+        if (setCount[set] >= 2) {
+          const count = setCount[set] >= 4 ? 4 : 2
+          sets[set] = count
+          const s = setsStore[set]
+          const abbr = (s && s.abbr) || set
+          names.push(set)
+          imgs.push(`assets/meta-sr/artifact/${set}/arti-0.webp`)
+          star = Math.max(star, setStars[set] || 5)
+          abbrs.push(abbr + count)
+          abbrs2.push(set + count)
+        }
+      }
+      return {
+        sets, names, imgs, star,
+        abbrs: [...abbrs, ...abbrs2],
+        name: (abbrs.length > 1 || (abbrs2[0] || '').length > 7) ? abbrs.slice(0, 2).join('+') : abbrs2[0],
+        sName: abbrs.slice(0, 2).join('+')
+      }
+    },
+    is (check) {
+      const sets = artis.getSetData().abbrs || []
+      return check.split(',').some((s) => sets.includes(s))
+    },
+    hasArtis () { return Object.keys(artisMap).length > 0 },
+    getAllAttr () { return [] }
+  }
+  const splash = `meta-sr/character/${c.name}/imgs/splash.webp`
+  const profile = {
+    isProfile: true, isGs: false, isSr: true, game: 'sr',
+    uid: state.uid, elem: c.elem,
+    level: e.level, cons: e.cons, exCons: false,
+    char, weapon: e.weapon || { name: '', affix: 1 },
+    attr: { mastery: 0 },
+    artis,
+    displayName: c.name,
+    costume: '',
+    costumeSplash: splash,
+    imgs: { splash },
+    hasData: true
+  }
+  profile.getArtisMark = () => MiaoCore.ArtisMark.getMarkDetail(profile, true)
+  artis._profile = profile
+  return profile
+}
+
 function buildProfile (e) {
   const c = e.char
   const char = {
@@ -516,7 +709,8 @@ function buildProfileExtras (e, profile) {
 
 function scoreEntry (e) {
   try {
-    const profile = buildProfile(e)
+    const isSr = e.game === 'sr'
+    const profile = isSr ? buildProfileSr(e) : buildProfile(e)
     const cfg = MiaoCore.ArtisMarkCfg.getCfg(profile)
     const detail = profile.getArtisMark()
     // 词条统计（综合面板右侧）：汇总五件圣遗物副属性，补满 9 格保证排版整齐
@@ -552,7 +746,7 @@ function scoreEntry (e) {
       it.eff = (effMap[it.key].eff / 0.85).toFixed(1)
     })
     e.profile = profile
-    buildProfileExtras(e, profile)
+    if (!isSr) buildProfileExtras(e, profile)
     e.cfg = cfg
     e.detail = detail
     e.total = detail.mark
@@ -583,10 +777,10 @@ function renderRoster () {
     const c = e.char
     const active = state.selected === c.name ? ' active' : ''
     return `<li class="roster-item${active}" data-name="${c.name}" tabindex="0">
-      <img src="assets/meta-gs/character/${c.name}/imgs/face.webp" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+      <img src="${faceOf(c.name, e.game || state.game)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
       <div class="ri-main">
         <b>${c.name}</b>
-        <small>Lv.${e.level} · ${ELEM_CN[c.elem] || '多'} · ${WEAPON_CN[c.weapon] || ''}</small>
+        <small>Lv.${e.level} · ${(e.game || state.game) === 'sr' ? `${c.elem || ''} · ${c.weapon || ''}` : `${ELEM_CN[c.elem] || '多'} · ${WEAPON_CN[c.weapon] || ''}`}</small>
       </div>
       <span class="ri-grade g-${e.grade}">${e.grade}</span>
     </li>`
@@ -615,10 +809,10 @@ function renderMyRoster () {
   table.style.display = ''
   const rows = state.entries.slice().sort((a, b) => (b.total || 0) - (a.total || 0))
   tbody.innerHTML = rows.map((e) => {
-    const items = (e.items ? [1, 2, 3, 4, 5].map((i) => e.items[i]).filter(Boolean).map((x) => `${x.mark}${x.markClass}`) : []).join(' / ')
+    const items = (e.items ? [1, 2, 3, 4, 5, 6].map((i) => e.items[i]).filter(Boolean).map((x) => `${x.mark}${x.markClass}`) : []).join(' / ')
     const w = e.weapon && e.weapon.name ? `${e.weapon.name}${e.weapon.affix > 1 ? ` R${e.weapon.affix}` : ''}` : '—'
     return `<tr data-name="${e.char.name}">
-      <td><div class="cell-char"><img src="assets/meta-gs/character/${e.char.name}/imgs/face.webp" alt="" loading="lazy" onerror="this.style.visibility='hidden'">${e.char.name}</div></td>
+      <td><div class="cell-char"><img src="${faceOf(e.char.name, e.game || state.game)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">${e.char.name}</div></td>
       <td>Lv.${e.level}</td><td>${e.cons}命</td><td>${w}</td>
       <td><b>${e.total}</b></td><td><span class="ri-grade g-${e.grade}">${e.grade}</span></td>
       <td class="cell-items">${items || '—'}</td>
@@ -639,12 +833,12 @@ function selectEntry (name) {
   if (!e) return
   state.selected = name
   $$('.roster-item').forEach((li) => li.classList.toggle('active', li.dataset.name === name))
-  $('#char-face').src = `assets/meta-gs/character/${e.char.name}/imgs/face.webp`
+  $('#char-face').src = faceOf(e.char.name, e.game || state.game)
   $('#char-face').onerror = () => { $('#char-face').style.visibility = 'hidden' }
   $('#char-face').style.visibility = 'visible'
   $('#char-name').textContent = e.char.name
   const w = e.weapon && e.weapon.name ? `${e.weapon.name} R${e.weapon.affix}` : '武器未识别'
-  $('#char-meta').textContent = `Lv.${e.level} · ${e.cons}命 · ${w}`
+  $('#char-meta').textContent = `Lv.${e.level} · ${(e.game || state.game) === 'sr' ? `星魂${e.cons}` : `${e.cons}命`} · ${w}`
   $('#stat-total').textContent = e.total != null ? e.total : '—'
   const gradeEl = $('#stat-grade')
   gradeEl.textContent = e.grade || '—'
@@ -680,7 +874,9 @@ function ensureDmgEngine () {
 }
 
 async function computeDmg (e) {
-  if (!e || !e.profile || !e.char) return null
+  // 星铁没这套伤害引擎（miao 的 DmgCalc 只有原神），直接跳过
+  if (!e || state.game === 'sr' || e.game === 'sr') return null
+  if (!e.profile || !e.char) return null
   const p = e.profile
   const enemyLv = +state.enemyLv || 103
   const enemyRes = state.enemyRes == null ? 10 : +state.enemyRes
@@ -750,8 +946,9 @@ let rafId = 0
 function renderCurrentView (e) {
   cancelAnimationFrame(rafId)
   rafId = requestAnimationFrame(() => {
-    const isProfile = state.view === 'profile'
-    const isDmg = state.view === 'dmg'
+    const isSr = state.game === 'sr'
+    const isProfile = state.view === 'profile' && !isSr
+    const isDmg = state.view === 'dmg' && !isSr
     const tpl = isDmg ? state.tplDmg : (isProfile ? state.tplProfile : state.tpl)
     if (!tpl || !e || !e.detail) {
       const frame = $('#preview-frame')
@@ -766,7 +963,7 @@ function renderCurrentView (e) {
       elem: e.char.elem,
       element: e.char.elem,
       mode: (isProfile || isDmg) ? 'profile' : 'default',
-      game: 'gs',
+      game: state.game,
       uid: state.uid || '手动录入',
       splash: p.costumeSplash,
       imgs: p.imgs,
@@ -776,9 +973,9 @@ function renderCurrentView (e) {
       talent: p.talent,
       costume: '',
       artisDetail: e.detail,
-      artisKeyTitle: MiaoCore.ArtisMark.getKeyTitleMap('gs'),
+      artisKeyTitle: MiaoCore.ArtisMark.getKeyTitleMap(state.game),
       mark: (w) => (w > 0 ? (46.6 * w / 100).toFixed(1) : '-'),
-      attrMap: DATA.arti.attrMap,
+      attrMap: isSr ? ((DATA.srArti && DATA.srArti.attrMap) || {}) : DATA.arti.attrMap,
       charCfg: e.cfg,
       dmgCalc: e.dmgCalc || {},
       dmgImage: e.dmgImage || '',
@@ -1097,7 +1294,7 @@ function renderCodex () {
   const kw = ($('#codex-search').value || '').trim()
   const elem = $('#codex-elem').value
   const weapon = $('#codex-weapon').value
-  const list = Object.values(DATA.chars).filter((c) => {
+  const list = Object.values(charsOf()).filter((c) => {
     if (kw && !c.name.includes(kw) && !(c.abbr || '').includes(kw)) return false
     if (elem && c.elem !== elem) return false
     if (weapon && c.weapon !== weapon) return false
@@ -1106,13 +1303,13 @@ function renderCodex () {
   $('#codex-count').textContent = list.length
   grid.innerHTML = list.map((c) => `
     <button class="codex-card" data-id="${c.id}">
-      <img src="assets/meta-gs/character/${c.name}/imgs/face.webp" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
-      <span class="cc-text"><b>${c.name}</b><small>${'★'.repeat(c.star)} · ${ELEM_CN[c.elem] || '多'} · ${WEAPON_CN[c.weapon] || ''}</small></span>
+      <img src="${faceOf(c.name)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+      <span class="cc-text"><b>${c.name}</b><small>${'★'.repeat(c.star)} · ${state.game === 'sr' ? `${c.elem || ''} · ${c.weapon || ''}` : `${ELEM_CN[c.elem] || '多'} · ${WEAPON_CN[c.weapon] || ''}`}</small></span>
     </button>`).join('')
   $$('.codex-card', grid).forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.id
-      const c = DATA.chars[id]
+      const c = charsOf()[id]
       if (!c) return
       if (state.entries.some((e) => e.char.name === c.name)) {
         viewTo('score')
@@ -1132,11 +1329,65 @@ function viewTo (name) {
   window.scrollTo({ top: 0, behavior: 'instant' })
 }
 
+/* ---------------- 游戏切换（原神 / 星铁） ---------------- */
+function updateCodexFilters () {
+  const elem = $('#codex-elem')
+  const weapon = $('#codex-weapon')
+  if (!elem || !weapon) return
+  if (state.game === 'sr') {
+    elem.innerHTML = '<option value="">元素</option>' + SR_ELEMS.map((e) => `<option value="${e}">${e}</option>`).join('')
+    weapon.innerHTML = '<option value="">命途</option>' + SR_PATHS.map((w) => `<option value="${w}">${w}</option>`).join('')
+  } else {
+    elem.innerHTML = '<option value="">元素</option>' + ELEMS.map((e) => `<option value="${e}">${ELEM_CN[e]}</option>`).join('')
+    weapon.innerHTML = '<option value="">武器</option>' + Object.keys(WEAPON_CN).map((w) => `<option value="${w}">${WEAPON_CN[w]}</option>`).join('')
+  }
+}
+
+function setGame (game) {
+  if (state.game === game) return
+  state.game = game
+  state.uid = ''
+  state.entries = []
+  state.selected = null
+  state.view = 'score'
+  state.dmgCalc = null
+  $$('.game-switch button').forEach((b) => b.classList.toggle('active', b.dataset.game === game))
+  const inp = $('#uid-input')
+  inp.value = ''
+  inp.placeholder = game === 'sr' ? '输入 9 位星铁 UID' : '输入 9 位 UID'
+  const manual = $('#btn-manual')
+  if (manual) {
+    manual.disabled = game === 'sr'
+    manual.title = game === 'sr' ? '星铁版暂只支持 UID 查询' : ''
+  }
+  // 综合面板 / 伤害面板是原神专用，星铁只留评分图
+  const vs = $('#view-switch')
+  if (vs) vs.style.display = game === 'sr' ? 'none' : ''
+  const dcfg = $('#dmg-cfg')
+  if (dcfg) dcfg.style.display = 'none'
+  const note = $('#canvas-note'), pnote = $('#profile-note'), dnote = $('#dmg-note')
+  if (note) { note.style.display = ''; note.textContent = game === 'sr' ? '星铁评分图由 miao-plugin 的星铁遗器评分规则渲染，数据来自 mihomo。' : '评分图由 miao-plugin 的 artis-mark 模板与算法渲染。' }
+  if (pnote) pnote.style.display = 'none'
+  if (dnote) dnote.style.display = 'none'
+  const frame = $('#preview-frame')
+  if (frame) frame.srcdoc = `<body style="background:#0b0d10;color:#59616a;font:13px/1.7 sans-serif;display:grid;place-items:center;height:100vh;margin:0">${game === 'sr' ? '输入星铁 UID 开始查询' : '输入 UID 开始查询'}</body>`
+  $('#char-name').textContent = '—'
+  $('#char-meta').textContent = '未选择角色'
+  $('#char-face').removeAttribute('src')
+  $('#stat-total').textContent = '—'
+  $('#stat-grade').textContent = '—'
+  $('#stat-grade').className = 'grade-text'
+  $('#stat-rule').textContent = '—'
+  setStatus('', game === 'sr' ? '星铁 · 未查询' : '未查询')
+  renderRoster(); renderMyRoster(); updateCodexFilters(); renderCodex()
+}
+
 function bindEvent () {
   const rail = $('#rail')
   if (rail) $$('.rail-item', rail).forEach((b) => b.addEventListener('click', () => viewTo(b.dataset.view)))
 
   $('#uid-form').addEventListener('submit', (ev) => { ev.preventDefault(); queryUid() })
+  $$('#game-switch button').forEach((b) => b.addEventListener('click', () => setGame(b.dataset.game)))
   bindProxyDialog()
   $('#btn-manual').addEventListener('click', () => openManual(null))
   $('#btn-png').addEventListener('click', downloadPng)

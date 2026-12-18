@@ -60,6 +60,11 @@ input,select,textarea{font:inherit;color:var(--text)}
 .brand-text b{font-size:14px;letter-spacing:.5px}
 .brand-text i{font-style:normal;font-size:10.5px;color:var(--text-3)}
 
+.game-switch{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;flex:none}
+.game-switch button{height:32px;padding:0 14px;border:0;background:var(--panel-2);color:var(--text-3);font-size:12.5px;cursor:pointer}
+.game-switch button:hover{color:var(--text-2);background:#1f242a}
+.game-switch button.active{background:#241f18;color:var(--gold)}
+
 .uid-form{display:flex;align-items:center;gap:0;flex:1;max-width:420px;min-width:0}
 .uid-label{
   font-size:11px;letter-spacing:1px;color:var(--text-3);
@@ -188,6 +193,7 @@ input,select,textarea{font:inherit;color:var(--text)}
 }
 .btn:hover{border-color:#3d4650;background:#222830}
 .btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.primary{background:#262019;border-color:var(--gold-2);color:var(--gold)}
 .btn.primary:hover{background:#2f271c}
 .btn.ghost{background:transparent;width:100%}
@@ -316,6 +322,8 @@ input,select,textarea{font:inherit;color:var(--text)}
   .brand-text i{display:none}
   .brand-text b{font-size:13px}
   .uid-form{order:3;max-width:none;flex:1 0 100%}
+  .game-switch{order:2}
+  .game-switch button{padding:0 10px;font-size:12px}
   .appbar-right{margin-left:auto}
   .status-text{max-width:120px;font-size:11px}
   .rail{

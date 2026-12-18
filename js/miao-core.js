@@ -5533,7 +5533,8 @@ var MiaoCore = (() => {
   __export(miao_entry_exports, {
     ArtisMark: () => ArtisMark_default,
     ArtisMarkCfg: () => ArtisMarkCfg_default,
-    rules: () => rules_entry_default
+    rulesGs: () => rules_entry_default,
+    rulesSr: () => sr_rules_entry_default
   });
 
   // ../src/miao/models/artis/ArtisMark.js
@@ -5551,14 +5552,22 @@ var MiaoCore = (() => {
     hydro: "\u6C34,\u67AB\u4E39",
     cryo: "\u51B0,\u81F3\u51AC"
   };
+  var elemAliasSR = { fire: "\u706B", ice: "\u51B0", wind: "\u98CE", elec: "\u96F7", phy: "\u7269\u7406", quantum: "\u91CF\u5B50", imaginary: "\u865A\u6570" };
   var elemMap = {};
   var elemTitleMap = {};
+  var elemMapSR = {};
+  var elemTitleMapSR = {};
   import_lodash.default.forEach(elemAlias, (txt, key) => {
     elemMap[key] = key;
     elemTitleMap[key] = txt[0];
     import_lodash.default.forEach((txt + "").split(","), (t) => {
       elemMap[t] = key;
     });
+  });
+  import_lodash.default.forEach(elemAliasSR, (txt, key) => {
+    elemMapSR[key] = key;
+    elemTitleMapSR[key] = txt;
+    elemMapSR[txt] = key;
   });
   var Format = {
     int: (d) => parseInt(d),
@@ -5575,15 +5584,15 @@ var MiaoCore = (() => {
     percent: function(num, fix = 1) {
       return (num * 1).toFixed(fix) + "%";
     },
-    elem: (elem = "", defElem = "", game = "gs") => elemMap[(elem + "").toLowerCase()] || defElem,
+    elem: (elem = "", defElem = "", game = "gs") => (game === "gs" ? elemMap : elemMapSR)[(elem + "").toLowerCase()] || defElem,
     elemName: (elem = "") => elemTitleMap[elem] || "",
     eachElem: function(fn, game = "gs") {
-      import_lodash.default.forEach(elemTitleMap, (title, key) => {
+      import_lodash.default.forEach(game === "gs" ? elemTitleMap : elemTitleMapSR, (title, key) => {
         fn(key, title);
       });
     },
-    isElem: (elem = "") => !!elemMap[elem],
-    sameElem: (k1, k2) => elemMap[k1] === elemMap[k2]
+    isElem: (elem = "", game = "gs") => !!(game === "gs" ? elemMap : elemMapSR)[elem],
+    sameElem: (k1, k2, game = "gs") => (game === "gs" ? elemMap : elemMapSR)[k1] === (game === "gs" ? elemMap : elemMapSR)[k2]
   };
   var Data = {
     eachStr: (txt, fn) => import_lodash.default.forEach((txt + "").split(","), fn),
@@ -5600,34 +5609,43 @@ var MiaoCore = (() => {
     }
   };
   var Meta = {
-    getMeta(game, type, key) {
-      let d = D()
-      let ret = {}
-      if (type === 'arti') ret = d.arti || {}
-      else if (type === 'artiSet') ret = d.artiSets || {}
-      // 原 shim 忽略了第三个参数，而 ArtisMark 里是 Meta.getMeta(game,'arti','attrMap')[key]，
-      // 拿不到词条配置就退回 comma 格式，暴击率/暴伤/充能全都不带 %。
-      return key ? ret[key] : ret
+    getMeta(game, type) {
+      const d = D();
+      if (type === "arti") return (game === "sr" ? d.srArti : d.arti) || {};
+      if (type === "artiSet") return (game === "sr" ? d.srArtifact : d.artifact) || {};
+      return {};
     },
     getData() {
-      return false
+      return false;
     }
   };
   var Artifact = {
     get(ds) {
       if (!ds) return false;
+      const game = ds.game || "gs";
+      const store = game === "sr" ? D().srArtifact : D().artifact;
       let idx = ds.idx;
       let setName = ds.set;
-      if (ds.name && D().artifact) {
-        let p = D().artifact.parts[ds.name];
-        if (p) {
-          idx = idx || p.idx;
-          setName = setName || p.set;
+      if (ds.name && store) {
+        let set = store.sets[ds.set];
+        if (!set) {
+          for (const k in store.sets) {
+            const s = store.sets[k];
+            const found = Object.values(s.idxs || {}).includes(ds.name);
+            if (found) {
+              set = s;
+              break;
+            }
+          }
+        }
+        if (set) {
+          idx = idx || Number(Object.keys(set.idxs).find((k) => set.idxs[k] === ds.name));
+          setName = setName || set.name;
         }
       }
       if (!setName || !idx) return false;
-      let info = { name: ds.name, set: setName, setName, idx, star: ds.star || 5 };
-      info.img = `meta-gs/artifact/imgs/${setName}/${idx}.webp`;
+      const info = { name: ds.name, set: setName, setName, idx, game, star: ds.star || 5 };
+      info.img = game === "sr" ? `meta-sr/artifact/${setName}/arti-${idx}.webp` : `meta-gs/artifact/imgs/${setName}/${idx}.webp`;
       info.getData = (keys) => {
         let ret = Data.getData(info, keys);
         if (keys.includes("img")) ret.img = info.img;
@@ -5635,9 +5653,6 @@ var MiaoCore = (() => {
         return ret;
       };
       return info;
-    },
-    getArtisKeyTitle(game = "gs") {
-      return {};
     }
   };
 
@@ -5668,7 +5683,7 @@ var MiaoCore = (() => {
     getCharArtisCfg(profile) {
       let { attr, weapon, elem, char, artis, game } = profile;
       let { isGs } = char;
-      let { usefulAttr: usefulAttr2 } = Meta.getMeta(game, "arti");
+      let { usefulAttr: usefulAttr3 } = Meta.getMeta(game, "arti");
       let rule = function(title, attrWeight) {
         return {
           title,
@@ -5676,7 +5691,7 @@ var MiaoCore = (() => {
         };
       };
       let def = function(attrWeight, title = []) {
-        let weight = import_lodash2.default.extend({}, attrWeight || usefulAttr2[char.name] || {});
+        let weight = import_lodash2.default.extend({}, attrWeight || usefulAttr3[char.name] || {});
         let check = (key, max = 75, maxPlus = 75, isWeapon = true) => {
           let original = weight[key] || 0;
           if (original < max) {
@@ -5721,7 +5736,7 @@ var MiaoCore = (() => {
       };
       let charRule = char.getArtisCfg() || function({ def: def2 }) {
         let defaultAttrWeight = isGs ? { atk: 75, cpct: 100, cdmg: 100, dmg: 100, phy: 100 } : { atk: 75, cpct: 100, cdmg: 100, dmg: 100, speed: 100 };
-        return def2(usefulAttr2[char.name] || defaultAttrWeight);
+        return def2(usefulAttr3[char.name] || defaultAttrWeight);
       };
       if (charRule) {
         return charRule({ attr, elem, artis, rule, def, weapon, cons: profile.cons });
@@ -7622,6 +7637,153 @@ var MiaoCore = (() => {
     "\u963F\u857E\u5947\u8BFA": artis_default75,
     "\u96C5\u73C2\u8FBE": artis_default76,
     "\u96F7\u7535\u5C06\u519B": artis_default77
+  };
+
+  // ../src/miao/resources/meta-sr/artifact/artis-mark.js
+  var usefulAttr2 = {
+    "\u661F\u795E\u2605\u963F\u54C8": { hp: 10, atk: 0, def: 10, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 0, effPct: 0, effDef: 0, dmg: 0 },
+    \u771F\u73E0: { hp: 0, atk: 0, def: 100, speed: 75, cpct: 0, cdmg: 0, stance: 0, heal: 100, recharge: 100, effPct: 0, effDef: 100, dmg: 0 },
+    "\u77E5\u66F4\u9E1F\u2022\u6674\u6B4C": { hp: 100, atk: 0, def: 0, speed: 100, cpct: 50, cdmg: 50, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 0 },
+    "\u7802\u91D1\u2022\u620F\u6D6A": { hp: 100, atk: 0, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 0, effPct: 0, effDef: 0, dmg: 0 },
+    \u8FDC\u5742\u51DB: { hp: 0, atk: 100, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 100 },
+    \u5409\u5C14\u4F3D\u7F8E\u4EC0: { hp: 0, atk: 100, def: 0, speed: 0, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 0, effPct: 0, effDef: 0, dmg: 100 },
+    "\u59EC\u5B50\u2022\u542F\u884C": { hp: 0, atk: 100, def: 0, speed: 0, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    "\u5343\u51B6\u2022\u5203": { hp: 100, atk: 0, def: 0, speed: 50, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 50 },
+    \u7EEF\u82F1: { hp: 0, atk: 100, def: 0, speed: 50, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 100 },
+    "\u94F6\u72FCLV.999": { hp: 10, atk: 0, def: 10, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 0, effPct: 0, effDef: 0, dmg: 0 },
+    \u4E0D\u6B7B\u9014: { hp: 0, atk: 100, def: 0, speed: 50, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 0, effPct: 0, effDef: 0, dmg: 100 },
+    \u706B\u82B1: { hp: 0, atk: 75, def: 0, speed: 50, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 0 },
+    \u723B\u5149: { hp: 75, atk: 0, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 0 },
+    \u5927\u4E3D\u82B1: { hp: 20, atk: 100, def: 20, speed: 100, cpct: 0, cdmg: 0, stance: 100, heal: 0, recharge: 30, effPct: 0, effDef: 30, dmg: 0 },
+    \u6614\u6D9F: { hp: 100, atk: 0, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    "\u4E39\u6052\u2022\u817E\u8352": { hp: 0, atk: 100, def: 0, speed: 100, cpct: 50, cdmg: 50, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 50 },
+    \u957F\u591C\u6708: { hp: 100, atk: 0, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u6D77\u745F\u97F3: { hp: 0, atk: 100, def: 0, speed: 100, cpct: 0, cdmg: 0, stance: 0, heal: 0, recharge: 0, effPct: 100, effDef: 0, dmg: 100 },
+    \u523B\u5F8B\u5FB7\u83C8: { hp: 0, atk: 100, def: 0, speed: 100, cpct: 0, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 100 },
+    \u767D\u5384: { hp: 0, atk: 75, def: 0, speed: 0, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 0, effPct: 0, effDef: 0, dmg: 100 },
+    \u8D5B\u98DE\u513F: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 75, effDef: 0, dmg: 100 },
+    \u98CE\u5807: { hp: 100, atk: 0, def: 0, speed: 100, cpct: 0, cdmg: 75, stance: 0, heal: 100, recharge: 100, effPct: 0, effDef: 50, dmg: 0 },
+    \u90A3\u523B\u590F: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 100 },
+    \u9050\u8776: { hp: 100, atk: 0, def: 0, speed: 0, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 0, effPct: 0, effDef: 30, dmg: 100 },
+    \u4E07\u654C: { hp: 100, atk: 0, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 100 },
+    \u7F07\u5B9D: { hp: 100, atk: 0, def: 0, speed: 0, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 100 },
+    \u963F\u683C\u83B1\u96C5: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 0, effPct: 0, effDef: 0, dmg: 100 },
+    \u5927\u9ED1\u5854: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 0, effPct: 0, effDef: 0, dmg: 100 },
+    \u5FD8\u5F52\u4EBA: { hp: 50, atk: 0, def: 50, speed: 100, cpct: 0, cdmg: 0, stance: 100, heal: 0, recharge: 100, effPct: 100, effDef: 0, dmg: 0 },
+    \u661F\u671F\u65E5: { hp: 75, atk: 0, def: 75, speed: 100, cpct: 0, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 50, dmg: 0 },
+    \u4E71\u7834: { hp: 30, atk: 100, def: 30, speed: 100, cpct: 0, cdmg: 0, stance: 100, heal: 0, recharge: 0, effPct: 0, effDef: 30, dmg: 0 },
+    \u7075\u7802: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 0, cdmg: 0, stance: 100, heal: 100, recharge: 100, effPct: 0, effDef: 0, dmg: 0 },
+    \u98DE\u9704: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 100 },
+    \u4E91\u7483: { hp: 0, atk: 75, def: 0, speed: 0, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 100 },
+    \u8C8A\u6CFD: { hp: 0, atk: 75, def: 0, speed: 50, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 100 },
+    \u6912\u4E18: { hp: 75, atk: 50, def: 75, speed: 100, cpct: 0, cdmg: 0, stance: 0, heal: 0, recharge: 0, effPct: 100, effDef: 50, dmg: 0 },
+    \u7FE1\u7FE0: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u6D41\u8424: { hp: 30, atk: 100, def: 30, speed: 100, cpct: 0, cdmg: 0, stance: 100, heal: 0, recharge: 0, effPct: 0, effDef: 30, dmg: 0 },
+    \u6D41\u8424Pro: { hp: 10, atk: 100, def: 0, speed: 100, cpct: 0, cdmg: 0, stance: 100, heal: 0, recharge: 0, effPct: 0, effDef: 30, dmg: 0 },
+    \u6CE2\u63D0\u6B27: { hp: 50, atk: 50, def: 50, speed: 100, cpct: 50, cdmg: 50, stance: 100, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 50 },
+    \u77E5\u66F4\u9E1F: { hp: 75, atk: 100, def: 75, speed: 100, cpct: 0, cdmg: 0, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 50, dmg: 0 },
+    \u7802\u91D1: { hp: 0, atk: 0, def: 100, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 75, effPct: 0, effDef: 50, dmg: 100 },
+    \u52A0\u62C9\u8D6B: { hp: 75, atk: 0, def: 75, speed: 100, cpct: 0, cdmg: 0, stance: 100, heal: 100, recharge: 75, effPct: 0, effDef: 50, dmg: 0 },
+    \u9EC4\u6CC9: { hp: 0, atk: 100, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 0, effPct: 0, effDef: 0, dmg: 100 },
+    \u7C73\u6C99: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 75, effPct: 0, effDef: 0, dmg: 100 },
+    \u82B1\u706B: { hp: 75, atk: 0, def: 75, speed: 100, cpct: 0, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 50, dmg: 0 },
+    \u82B1\u706BPro: { hp: 75, atk: 0, def: 75, speed: 100, cpct: 0, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 50, dmg: 0 },
+    \u9ED1\u5929\u9E45: { hp: 0, atk: 100, def: 0, speed: 75, cpct: 0, cdmg: 0, stance: 0, heal: 0, recharge: 50, effPct: 100, effDef: 0, dmg: 100 },
+    \u9ED1\u5929\u9E45Pro: { hp: 0, atk: 100, def: 0, speed: 75, cpct: 0, cdmg: 0, stance: 0, heal: 0, recharge: 50, effPct: 100, effDef: 0, dmg: 100 },
+    \u771F\u7406\u533B\u751F: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    "\u962E\u2022\u6885": { hp: 75, atk: 0, def: 75, speed: 100, cpct: 0, cdmg: 0, stance: 100, heal: 0, recharge: 100, effPct: 0, effDef: 50, dmg: 0 },
+    \u96EA\u8863: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 100, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u5BD2\u9E26: { hp: 75, atk: 0, def: 75, speed: 100, cpct: 0, cdmg: 0, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 50, dmg: 0 },
+    \u94F6\u679D: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 75, effPct: 0, effDef: 0, dmg: 100 },
+    \u85FF\u85FF: { hp: 100, atk: 0, def: 50, speed: 75, cpct: 0, cdmg: 0, stance: 0, heal: 100, recharge: 100, effPct: 0, effDef: 50, dmg: 0 },
+    \u85FF\u85FFPro: { hp: 100, atk: 0, def: 50, speed: 75, cpct: 0, cdmg: 0, stance: 0, heal: 100, recharge: 100, effPct: 0, effDef: 50, dmg: 0 },
+    \u6842\u4E43\u82AC: { hp: 0, atk: 100, def: 0, speed: 100, cpct: 0, cdmg: 0, stance: 50, heal: 0, recharge: 50, effPct: 75, effDef: 0, dmg: 100 },
+    "\u6258\u5E15&\u8D26\u8D26": { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u955C\u6D41: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u955C\u6D41Pro: { hp: 100, atk: 0, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u73B2\u53EF: { hp: 100, atk: 0, def: 50, speed: 100, cpct: 0, cdmg: 0, stance: 0, heal: 100, recharge: 75, effPct: 0, effDef: 50, dmg: 0 },
+    \u7B26\u7384: { hp: 100, atk: 0, def: 50, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 50, dmg: 100 },
+    \u9A6D\u7A7A: { hp: 50, atk: 75, def: 50, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 50, dmg: 100 },
+    "\u4E39\u6052\u2022\u996E\u6708": { hp: 0, atk: 75, def: 0, speed: 50, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u5362\u5361: { hp: 0, atk: 100, def: 0, speed: 100, cpct: 0, cdmg: 0, stance: 75, heal: 0, recharge: 50, effPct: 75, effDef: 0, dmg: 100 },
+    \u5361\u8299\u5361: { hp: 0, atk: 100, def: 0, speed: 100, cpct: 0, cdmg: 0, stance: 50, heal: 0, recharge: 50, effPct: 75, effDef: 0, dmg: 100 },
+    \u5361\u8299\u5361Pro: { hp: 0, atk: 100, def: 0, speed: 100, cpct: 0, cdmg: 0, stance: 50, heal: 0, recharge: 50, effPct: 75, effDef: 0, dmg: 100 },
+    \u5203: { hp: 100, atk: 50, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u5203Pro: { hp: 100, atk: 0, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u7F57\u5239: { hp: 0, atk: 100, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 100, recharge: 100, effPct: 0, effDef: 50, dmg: 100 },
+    \u94F6\u72FC: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 75, effPct: 100, effDef: 0, dmg: 100 },
+    \u94F6\u72FCPro: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 75, effPct: 100, effDef: 0, dmg: 100 },
+    \u666F\u5143: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u5E0C\u513F: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u5E0C\u513FPro: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u5E03\u6D1B\u59AE\u5A05: { hp: 75, atk: 0, def: 75, speed: 100, cpct: 0, cdmg: 100, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 50, dmg: 0 },
+    \u6770\u5E15\u5FB7: { hp: 50, atk: 0, def: 100, speed: 100, cpct: 0, cdmg: 0, stance: 0, heal: 0, recharge: 100, effPct: 50, effDef: 50, dmg: 0 },
+    \u59EC\u5B50: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 50, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u74E6\u5C14\u7279: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 100, effDef: 0, dmg: 100 },
+    \u74E6\u5C14\u7279Pro: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 100, effDef: 0, dmg: 100 },
+    \u5F66\u537F: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 75, effPct: 0, effDef: 0, dmg: 100 },
+    \u767D\u9732: { hp: 100, atk: 0, def: 50, speed: 75, cpct: 0, cdmg: 0, stance: 0, heal: 100, recharge: 100, effPct: 0, effDef: 50, dmg: 0 },
+    \u514B\u62C9\u62C9: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u4E09\u6708\u4E03: { hp: 50, atk: 0, def: 100, speed: 100, cpct: 0, cdmg: 0, stance: 0, heal: 0, recharge: 100, effPct: 50, effDef: 50, dmg: 0 },
+    \u4E39\u6052: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u963F\u5170: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u827E\u4E1D\u59B2: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 75, cdmg: 75, stance: 100, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 100 },
+    \u9ED1\u5854: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u5E0C\u9732\u74E6: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u5A1C\u5854\u838E: { hp: 100, atk: 0, def: 50, speed: 75, cpct: 0, cdmg: 0, stance: 0, heal: 100, recharge: 75, effPct: 0, effDef: 50, dmg: 0 },
+    \u4F69\u62C9: { hp: 75, atk: 0, def: 75, speed: 100, cpct: 0, cdmg: 0, stance: 0, heal: 0, recharge: 100, effPct: 100, effDef: 50, dmg: 0 },
+    \u6851\u535A: { hp: 0, atk: 75, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 100, effDef: 0, dmg: 100 },
+    \u864E\u514B: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u9752\u96C0: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    \u505C\u4E91: { hp: 50, atk: 100, def: 0, speed: 100, cpct: 0, cdmg: 0, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 0 },
+    \u7D20\u88F3: { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 50, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    "\u4E09\u6708\u4E03\xB7\u5DE1\u730E": { hp: 0, atk: 100, def: 0, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 0, effPct: 0, effDef: 0, dmg: 100 },
+    // 主角
+    "\u7A79\xB7\u540C\u8C10": { hp: 75, atk: 0, def: 75, speed: 100, cpct: 0, cdmg: 0, stance: 100, heal: 0, recharge: 75, effPct: 0, effDef: 0, dmg: 0 },
+    "\u661F\xB7\u540C\u8C10": { hp: 75, atk: 0, def: 75, speed: 100, cpct: 0, cdmg: 0, stance: 100, heal: 0, recharge: 75, effPct: 0, effDef: 0, dmg: 0 },
+    "\u7A79\xB7\u5B58\u62A4": { hp: 50, atk: 0, def: 100, speed: 100, cpct: 0, cdmg: 0, stance: 0, heal: 0, recharge: 0, effPct: 100, effDef: 50, dmg: 0 },
+    "\u661F\xB7\u5B58\u62A4": { hp: 50, atk: 0, def: 100, speed: 100, cpct: 0, cdmg: 0, stance: 0, heal: 0, recharge: 0, effPct: 100, effDef: 50, dmg: 0 },
+    "\u7A79\xB7\u6BC1\u706D": { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    "\u661F\xB7\u6BC1\u706D": { hp: 0, atk: 75, def: 0, speed: 75, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 100 },
+    "\u7A79\xB7\u8BB0\u5FC6": { hp: 0, atk: 100, def: 0, speed: 100, cpct: 0, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 0 },
+    "\u661F\xB7\u8BB0\u5FC6": { hp: 0, atk: 100, def: 0, speed: 100, cpct: 0, cdmg: 100, stance: 0, heal: 0, recharge: 50, effPct: 0, effDef: 0, dmg: 0 },
+    "\u7A79\xB7\u6B22\u6109": { hp: 0, atk: 100, def: 0, speed: 100, cpct: 75, cdmg: 75, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 0 },
+    "\u661F\xB7\u6B22\u6109": { hp: 0, atk: 100, def: 0, speed: 100, cpct: 75, cdmg: 75, stance: 0, heal: 0, recharge: 100, effPct: 0, effDef: 0, dmg: 0 }
+  };
+
+  // ../src/miao/resources/meta-sr/character/椒丘/artis.js
+  function artis_default78({ cons, rule, def }) {
+    if (cons === 6) {
+      return rule("\u6912\u4E18-\u6EE1\u547D", { hp: 75, atk: 75, def: 75, speed: 100, cpct: 100, cdmg: 100, stance: 0, heal: 0, recharge: 0, effPct: 100, effDef: 50, dmg: 100 });
+    }
+    return def(usefulAttr2["\u6912\u4E18"]);
+  }
+
+  // ../src/miao/resources/meta-sr/character/缇宝/artis.js
+  function artis_default79({ attr, rule, def }) {
+    let particularAttr = { ...usefulAttr2["\u7F07\u5B9D"] };
+    if (attr.speed > 109) {
+      particularAttr.speed = 100;
+      return rule(`\u7F07\u5B9D-\u9AD8\u901F`, particularAttr);
+    }
+    return def(usefulAttr2["\u7F07\u5B9D"]);
+  }
+
+  // ../src/miao/resources/meta-sr/character/风堇/artis.js
+  function artis_default80({ cons, rule, def }) {
+    let particularAttr = { ...usefulAttr2["\u98CE\u5807"] };
+    if (cons == 6) {
+      particularAttr.cdmg = 100;
+      return rule(`\u98CE\u5807-\u6EE1\u547D`, particularAttr);
+    }
+    return def(usefulAttr2["\u98CE\u5807"]);
+  }
+
+  // build/tmp/sr-rules-entry.mjs
+  var sr_rules_entry_default = {
+    "\u6912\u4E18": artis_default78,
+    "\u7F07\u5B9D": artis_default79,
+    "\u98CE\u5807": artis_default80
   };
   return __toCommonJS(miao_entry_exports);
 })();
