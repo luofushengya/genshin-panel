@@ -42,7 +42,7 @@ const PROP_MAP = {
 const EQUIP_POS = { EQUIP_BRACER: 1, EQUIP_NECKLACE: 2, EQUIP_SHOES: 3, EQUIP_RING: 4, EQUIP_DRESS: 5 }
 
 const DATA = { chars: {}, artifact: { sets: {}, parts: {} }, arti: null, weapons: {}, artiSetId: {}, charMeta: {}, weaponDesc: {}, srChars: {}, srArtifact: { sets: {} }, srArti: null }
-const state = { game: 'gs', uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, tplProfile: null, tplDmg: null, view: 'score', busy: false, enemyLv: 103, enemyRes: 10, fetchedAt: 0 }
+const state = { game: 'gs', uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, tplProfile: null, tplDmg: null, view: 'native', busy: false, enemyLv: 103, enemyRes: 10, fetchedAt: 0 }
 
 /* ---------------- 星铁（sr） ---------------- */
 // mihomo 的遗器词条 type 带 Base 后缀，两种写法都要覆盖，漏一个整件遗器会被跳过
@@ -846,6 +846,7 @@ function selectEntry (name) {
   gradeEl.className = 'grade-text grade-' + (e.grade || 'X')
   $('#stat-rule').textContent = e.rule || '—'
   renderScoreImage(e)
+  if (typeof renderPanelCard === 'function') renderPanelCard(e)
   // 伤害表：已算过的直接随上面这次渲染带出去；没算过的后台算好再补一次渲染
   if (!e.dmgCalc) {
     computeDmg(e).then((dmg) => {
@@ -948,6 +949,11 @@ function renderCurrentView (e) {
   cancelAnimationFrame(rafId)
   rafId = requestAnimationFrame(() => {
     const isSr = state.game === 'sr'
+    const isNative = state.view === 'native' && !isSr
+    const cardBox = $('#panel-card'), frameBox = $('#frame-box')
+    if (cardBox) cardBox.style.display = isNative ? '' : 'none'
+    if (frameBox) frameBox.style.display = isNative ? 'none' : ''
+    if (isNative && typeof renderPanelCard === 'function') renderPanelCard(e)
     const isProfile = state.view === 'profile' && !isSr
     const isDmg = state.view === 'dmg' && !isSr
     const tpl = isDmg ? state.tplDmg : (isProfile ? state.tplProfile : state.tpl)
@@ -1351,6 +1357,7 @@ function setGame (game) {
   state.entries = []
   state.selected = null
   state.view = 'score'
+  document.body.dataset.game = game
   state.dmgCalc = null
   $$('.game-switch button').forEach((b) => b.classList.toggle('active', b.dataset.game === game))
   const inp = $('#uid-input')
@@ -1366,7 +1373,8 @@ function setGame (game) {
   if (vs) vs.style.display = game === 'sr' ? 'none' : ''
   const dcfg = $('#dmg-cfg')
   if (dcfg) dcfg.style.display = 'none'
-  const note = $('#canvas-note'), pnote = $('#profile-note'), dnote = $('#dmg-note')
+  const note = $('#canvas-note'), pnote = $('#profile-note'), dnote = $('#dmg-note'), nat = $('#panel-note')
+  if (nat) nat.style.display = game === 'sr' ? 'none' : ''
   if (note) { note.style.display = ''; note.textContent = game === 'sr' ? '星铁评分图由 miao-plugin 的星铁遗器评分规则渲染，数据来自 mihomo。' : '评分图由 miao-plugin 的 artis-mark 模板与算法渲染。' }
   if (pnote) pnote.style.display = 'none'
   if (dnote) dnote.style.display = 'none'
@@ -1391,6 +1399,7 @@ function bindEvent () {
   $$('#game-switch button').forEach((b) => b.addEventListener('click', () => setGame(b.dataset.game)))
   bindProxyDialog()
   $('#btn-manual').addEventListener('click', () => openManual(null))
+  if (typeof renderPanelCard === 'function') renderPanelCard(null)
   $('#btn-png').addEventListener('click', downloadPng)
   $('#btn-zoom-in').addEventListener('click', () => { state.zoom = Math.min(2, state.zoom + 0.15); layoutFrame() })
   $('#btn-zoom-out').addEventListener('click', () => { state.zoom = Math.max(0.5, state.zoom - 0.15); layoutFrame() })
@@ -1399,7 +1408,8 @@ function bindEvent () {
     if (mode === state.view) return
     state.view = mode
     $$('#view-switch .vs-btn').forEach((x) => x.classList.toggle('active', x === b))
-    const note = $('#canvas-note'), pnote = $('#profile-note'), dnote = $('#dmg-note'), dcfg = $('#dmg-cfg')
+    const note = $('#canvas-note'), pnote = $('#profile-note'), dnote = $('#dmg-note'), dcfg = $('#dmg-cfg'), nat = $('#panel-note')
+    if (nat) nat.style.display = mode === 'native' ? '' : 'none'
     if (note) note.style.display = mode === 'score' ? '' : 'none'
     if (pnote) pnote.style.display = mode === 'profile' ? '' : 'none'
     if (dnote) dnote.style.display = mode === 'dmg' ? '' : 'none'

@@ -8,7 +8,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/site.css">
 </head>
-<body>
+<body data-game="gs">
 <header class="appbar">
   <a class="brand" href="#" aria-label="首页">
     <span class="brand-mark">星</span>
@@ -94,9 +94,10 @@
               <div class="stat"><i>评级</i><b id="stat-grade">—</b></div>
               <div class="stat wide"><i>规则</i><b id="stat-rule">—</b></div>
             </div>
-            <div class="canvas-actions">
+            <div class="canvas-actions" id="canvas-actions">
               <div class="view-switch" id="view-switch">
-                <button type="button" class="vs-btn active" data-mode="score">评分图</button>
+                <button type="button" class="vs-btn active" data-mode="native">角色面板</button>
+                <button type="button" class="vs-btn" data-mode="score">评分图</button>
                 <button type="button" class="vs-btn" data-mode="profile">综合面板</button>
                 <button type="button" class="vs-btn" data-mode="dmg">伤害面板</button>
               </div>
@@ -110,10 +111,12 @@
               <label>抗性<input type="number" id="dmg-enemy-res" min="-100" max="200" step="1" value="10">%</label>
             </div>
           </div>
-          <div class="frame-box" id="frame-box">
+          <div id="panel-card"></div>
+          <div class="frame-box" id="frame-box" style="display:none">
             <iframe id="preview-frame" title="评分图预览"></iframe>
           </div>
-          <p class="canvas-note" id="canvas-note">评分图由 miao-plugin 的 artis-mark 模板与算法渲染。</p>
+          <p class="canvas-note" id="panel-note">角色面板：头像 / 面板属性 / 圣遗物逐件评分，全部来自实时查询。</p>
+          <p class="canvas-note" id="canvas-note" style="display:none">评分图由 miao-plugin 的 artis-mark 模板与算法渲染。</p>
           <p class="canvas-note" id="profile-note" style="display:none">综合面板：角色属性 / 天赋 / 圣遗物评分，数据来自 Enka。</p>
           <p class="canvas-note" id="dmg-note" style="display:none">伤害面板：miao-plugin 引擎实时计算，换圣遗物、改敌人抗性立刻变。</p>
         </div>
@@ -227,6 +230,7 @@
 <script defer src="js/template-web.js"></script>
 <script defer src="js/miao-core.js"></script>
 <script defer src="js/html2canvas.min.js"></script>
+<script defer src="js/panel.js"></script>
 <script defer src="js/app.js"></script>
 </body>
 </html>
