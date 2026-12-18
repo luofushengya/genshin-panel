@@ -42,7 +42,7 @@ const PROP_MAP = {
 const EQUIP_POS = { EQUIP_BRACER: 1, EQUIP_NECKLACE: 2, EQUIP_SHOES: 3, EQUIP_RING: 4, EQUIP_DRESS: 5 }
 
 const DATA = { chars: {}, artifact: { sets: {}, parts: {} }, arti: null, weapons: {}, artiSetId: {}, charMeta: {}, weaponDesc: {} }
-const state = { uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, tplProfile: null, view: 'score', busy: false, enemyLv: 103, enemyRes: 10 }
+const state = { uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, tplProfile: null, view: 'score', busy: false, enemyLv: 103, enemyRes: 10, fetchedAt: 0 }
 
 /* ---------------- 启动 ---------------- */
 async function boot () {
@@ -190,6 +190,7 @@ async function queryUid (uid = ($('#uid-input').value || '').trim()) {
       return
     }
     state.uid = uid
+    state.fetchedAt = Date.now()
     state.entries = parsed.entries
     state.selected = parsed.entries[0].char.name
     setStatus('ok', `${parsed.nickname || '旅行者'} · Lv.${parsed.level || '?'} · ${parsed.entries.length} 角色`)
@@ -723,18 +724,32 @@ async function computeDmg (e) {
     rows.push(dOk ? Object.assign({}, row, { unit }) : Object.assign({}, row, { dmg: '', unit }))
   }
   if (!rows.length) { e.dmgCalc = null; e._dmgKey = key; return null }
-  e.dmgCalc = { dmgData: rows, enemyLv: res.enemyLv, enemyName: res.enemyName, createdBy: res.createdBy }
+  e.dmgCalc = {
+    dmgData: rows,
+    enemyLv: res.enemyLv,
+    enemyName: res.enemyName,
+    createdBy: res.createdBy,
+    // calcAttr 回来的 buff 文案；精通为 0 时那条「元素精通：蒸发伤害提高0.0%」没意义，滤掉
+    buffs: (res.buffTitles || []).filter((t) => !/元素精通：[^，]*0\.0%/.test(t))
+  }
   e._dmgKey = key
   return e.dmgCalc
 }
 
 
 /* ---------------- 伤害面板（独立视图，自绘） ---------------- */
-// 参考 lolomi 的伤害页：左边角色身份，中间面板属性，下面是伤害清单。
-// 全部自己画，不走 miao 的深蓝模板，配色跟站点一致（暗底 + 金色细线）。
+// 版式对齐 lolomi 的伤害页：身份行 → 技能 → 属性(面板/加成) → 数据源 → 伤害清单 → Buff 列表。
+// 不复用 miao 的深蓝模板，配色跟站点一致（暗底 + 金色细分隔线）。
 const ELEM_HUE = {
   pyro: '#e0705c', hydro: '#4cb4d8', cryo: '#8fc9d8', electro: '#a98ada',
   anemo: '#6fb9a0', geo: '#d3a44e', dendro: '#93b955', physical: '#b3b0a8'
+}
+
+function dmgPanelTime (ts) {
+  if (!ts) return ''
+  const d = new Date(ts)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
 function buildDmgPanel (e) {
@@ -746,13 +761,30 @@ function buildDmgPanel (e) {
   const dc = e.dmgCalc || {}
   const rows = dc.dmgData || []
   const hue = ELEM_HUE[e.char.elem] || ELEM_HUE.hydro
-  const splash = `assets/meta-gs/character/${e.char.name}/imgs/splash.webp`
+  const splash = `assets/meta-gs/character/${e.char.name}/imgs/splash.webp`.split('/').map(encodeURIComponent).join('/')
+  const tal = `${(t.a && t.a.level) || 0} / ${(t.e && t.e.level) || 0} / ${(t.q && t.q.level) || 0}`
   const setStr = d.sets ? Object.keys(d.sets).map((k) => `${k} ×${d.sets[k]}`).join(' · ') : ''
-  const talStr = (t.a || t.e || t.q) ? `天赋 ${(t.a && t.a.level) || 0}/${(t.e && t.e.level) || 0}/${(t.q && t.q.level) || 0}` : ''
-  const stats = [
-    ['生命值', a.hp], ['攻击力', a.atk], ['防御力', a.def], ['元素精通', a.mastery],
-    ['暴击率', a.cpct], ['暴击伤害', a.cdmg], ['元素充能', a.recharge], ['伤害加成', a.dmg]
-  ].map(([k, v]) => `<div class="cell"><i>${k}</i><b>${v != null && v !== '' ? v : '—'}</b></div>`).join('')
+
+  // 属性表：面板 / 加成（加成 = 基础值 / 额外值）
+  const V = (x) => (x == null || x === '' ? '—' : x)
+  const plusOf = (k) => {
+    const base = a[k + 'Base']
+    const plus = a[k + 'Plus']
+    if (p[k] == null && base == null) return '—'
+    if (base == null || String(base) === '0') return String(plus || 0)
+    return `${base} / ${plus || 0}`
+  }
+  const attrRows = [
+    ['生命值', V(a.hp), plusOf('hp')],
+    ['攻击力', V(a.atk), plusOf('atk')],
+    ['防御力', V(a.def), plusOf('def')],
+    ['元素精通', V(a.mastery), plusOf('mastery')],
+    ['暴击率', V(a.cpct), plusOf('cpct')],
+    ['暴击伤害', V(a.cdmg), plusOf('cdmg')],
+    ['元素充能', V(a.recharge), plusOf('recharge')],
+    ['伤害加成', V(a.dmg), plusOf('dmg')]
+  ].map(([k, v, add]) => `<tr><td>${k}</td><td class="v">${v}</td><td class="plus">${add}</td></tr>`).join('')
+
   const body = rows.length
     ? rows.map((r, i) => {
       const crit = r.dmg !== '' && r.dmg != null ? `${r.dmg}${r.unit || ''}` : ''
@@ -761,33 +793,46 @@ function buildDmgPanel (e) {
         <span class="no">${i + 1}</span>
         <span class="name">${r.title || ''}</span>
         ${crit ? `<span class="crit">${crit}</span><span class="avg">${avg}</span>`
-    : `<span class="avg solo" style="grid-column:3 / span 2">${avg}</span>`}
+    : `<span class="avg solo">${avg}</span>`}
       </div>`
     }).join('')
     : '<div class="row empty"><span class="name" style="grid-column:2 / span 3">该角色暂无伤害计算数据</span></div>'
+
+  const buffs = (dc.buffs || []).length
+    ? `<div class="sec"><div class="sec-t">Buff 列表</div><ul class="buffs">${dc.buffs.map((b) => `<li>${b}</li>`).join('')}</ul></div>`
+    : ''
+
   return `
 <div class="dmgp" style="--hue:${hue}">
   <div class="hero">
-    ${splash ? `<div class="splash" style="background-image:url(${splash.split('/').map(encodeURIComponent).join('/')})"></div>` : ''}
+    <div class="splash" style="background-image:url(${splash})"></div>
     <div class="who">
       <div class="nm">${e.char.name}</div>
-      <div class="sub">Lv.${p.level || e.level} · ${p.cons || e.cons || 0}命 · ${ELEM_CN[e.char.elem] || ''} · ${WEAPON_CN[e.char.weapon] || ''}</div>
-      <div class="sub dim">${w.name ? `${w.name}${w.affix ? ` R${w.affix}` : ''}${w.level ? ` Lv.${w.level}` : ''}` : '武器未识别'}</div>
+      <div class="id">UID ${state.uid || '手动录入'} · Lv.${p.level || e.level} · ${p.cons || e.cons || 0}命</div>
+      <div class="sk">技能 ${tal}</div>
     </div>
-    <div class="sc">
-      <em>${d.mark != null ? d.mark : '—'}</em>
-      <span>${d.markClass || ''}</span>
+    <div class="sc"><em>${d.mark != null ? d.mark : '—'}</em><span>${d.markClass || ''}</span></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">属性</div>
+    <table class="kv">
+      <tr><th>属性</th><th>面板</th><th class="thp">加成</th></tr>
+      ${attrRows}
+    </table>
+    <div class="src">数据源 Enka.Network${state.fetchedAt ? ' · ' + dmgPanelTime(state.fetchedAt) : ''} · ${w.name ? `${w.name}${w.affix ? ` R${w.affix}` : ''}` : '武器未识别'}${setStr ? ' · ' + setStr : ''}</div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">伤害计算</div>
+    <div class="tbl">
+      <div class="th"><span class="no">#</span><span class="name">伤害类型</span><span class="crit">暴击伤害</span><span class="avg">期望伤害</span></div>
+      ${body}
     </div>
+    <div class="src">目标为 ${dc.enemyLv || state.enemyLv} 级${dc.enemyName || '小宝'} · 抗性 ${state.enemyRes == null ? 10 : state.enemyRes}% · 引擎 miao-plugin</div>
   </div>
-  <div class="strip">
-    <span>${setStr || '圣遗物未识别'}</span><span class="dot"></span><span>${talStr}</span>
-  </div>
-  <div class="attrs">${stats}</div>
-  <div class="tbl">
-    <div class="th"><span class="no">#</span><span class="name">伤害类型</span><span class="crit">暴击伤害</span><span class="avg">期望伤害</span></div>
-    ${body}
-  </div>
-  <div class="ft">目标 ${dc.enemyLv || state.enemyLv} 级 · 抗性 ${state.enemyRes == null ? 10 : state.enemyRes}% · UID ${state.uid || '手动录入'} · miao-plugin 引擎</div>
+
+  ${buffs}
 </div>`
 }
 
@@ -795,39 +840,48 @@ const DMG_PANEL_CSS = `
 *{margin:0;padding:0;box-sizing:border-box}
 body{width:660px;background:#0f1114;transform:scale(1.4545);transform-origin:0 0}
 .dmgp{
-  width:660px;padding:26px 30px 20px;color:#e8e5de;background:#0f1114;
+  width:660px;padding:26px 30px 24px;color:#e8e5de;background:#0f1114;
   font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
-  -webkit-font-smoothing:antialiased;
+  -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;
 }
-.hero{position:relative;display:flex;align-items:flex-end;gap:14px;padding-bottom:16px;border-bottom:1px solid #232930;overflow:hidden}
-.hero .splash{position:absolute;right:-10px;top:-72px;width:300px;height:210px;background-size:cover;background-position:top center;opacity:.30;
-  -webkit-mask-image:linear-gradient(to left,#000 20%,transparent 88%);mask-image:linear-gradient(to left,#000 20%,transparent 88%)}
-.hero .who{position:relative;flex:1}
-.nm{font:600 27px/1.15 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.06em}
-.nm::after{content:"";display:block;width:34px;height:2px;margin-top:9px;background:var(--hue);opacity:.9}
-.sub{margin-top:8px;font-size:12.5px;color:#b9bfc6;letter-spacing:.02em}
-.sub.dim{color:#8d959d;margin-top:3px}
+.hero{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:14px;padding-bottom:15px;border-bottom:1px solid #232930;overflow:hidden}
+.hero .splash{position:absolute;right:-6px;top:-78px;width:320px;height:220px;background-size:cover;background-position:top center;opacity:.22;
+  -webkit-mask-image:linear-gradient(to left,#000 18%,transparent 86%);mask-image:linear-gradient(to left,#000 18%,transparent 86%)}
+.hero .who{position:relative}
+.nm{font:600 26px/1.15 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.06em}
+.nm::after{content:"";display:block;width:30px;height:2px;margin-top:8px;background:var(--hue)}
+.id{margin-top:10px;font-size:12.5px;color:#a8b0b8;letter-spacing:.02em}
+.sk{margin-top:3px;font-size:12px;color:#8d959d;letter-spacing:.02em}
 .sc{position:relative;text-align:right;padding-bottom:2px}
-.sc em{display:block;font:600 32px/1 "tttgbnumber","DIN Alternate",Menlo,monospace;color:#c9a86a;font-style:normal}
-.sc span{display:inline-block;margin-top:6px;padding:1px 8px;border:1px solid rgba(201,168,106,.45);border-radius:2px;font-size:11px;letter-spacing:.14em;color:#c9a86a}
-.strip{display:flex;align-items:center;gap:9px;padding:12px 0 0;font-size:12px;color:#9aa2ab}
-.strip .dot{width:3px;height:3px;border-radius:50%;background:#3a424b}
-.attrs{display:grid;grid-template-columns:repeat(4,1fr);margin:16px 0 4px;border-top:1px solid #232930;border-left:1px solid #232930}
-.attrs .cell{border-right:1px solid #232930;border-bottom:1px solid #232930;padding:11px 12px 12px}
-.attrs i{display:block;font-style:normal;font-size:11px;color:#8d959d;letter-spacing:.04em}
-.attrs b{display:block;margin-top:5px;font-size:15px;font-weight:500;color:#f0ece4;font-variant-numeric:tabular-nums;letter-spacing:.01em}
-.tbl{margin-top:20px}
+.sc em{display:block;font:600 28px/1 "tttgbnumber","DIN Alternate",Menlo,monospace;color:#c9a86a;font-style:normal}
+.sc span{display:inline-block;margin-top:6px;padding:1px 7px;border:1px solid rgba(201,168,106,.42);border-radius:2px;font-size:10.5px;letter-spacing:.14em;color:#c9a86a}
+.sec{margin-top:21px}
+.sec-t{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:11.5px;letter-spacing:.18em;color:#c9a86a}
+.sec-t::after{content:"";flex:1;height:1px;background:#232930}
+table.kv{width:100%;border-collapse:collapse}
+.kv th{font-weight:400;font-size:11px;color:#7d858e;text-align:right;padding:0 0 8px;letter-spacing:.04em;width:120px}
+.kv th:first-child{text-align:left;width:auto}
+.kv td{padding:7px 0;border-top:1px solid rgba(35,41,48,.72);font-size:13px}
+.kv td:first-child{color:#b9bfc6}
+.kv td.v{text-align:right;color:#f0ece4;letter-spacing:.01em}
+.kv td.plus{text-align:right;color:#8d959d;width:150px;font-size:12.5px}
+.src{margin-top:11px;font-size:11.5px;color:#6d757e;letter-spacing:.02em}
+.tbl{border-top:1px solid #232930}
 .th,.row{display:grid;grid-template-columns:34px 1fr 118px 118px;align-items:center}
-.th{padding-bottom:9px;border-bottom:1px solid #232930;font-size:11.5px;color:#8d959d;letter-spacing:.05em}
+.th{padding:9px 0;border-bottom:1px solid #232930;font-size:11px;color:#7d858e;letter-spacing:.05em}
+.th .no,.th .name{color:#7d858e}
 .th .crit,.th .avg{text-align:right}
-.row{padding:10px 0;border-bottom:1px solid rgba(35,41,48,.62);font-variant-numeric:tabular-nums}
-.row .no{font-size:12px;color:#5d656e}
-.row .name{font-size:13.5px;color:#dfdbd3}
+.row{padding:9.5px 0;border-bottom:1px solid rgba(35,41,48,.62)}
+.row .no{font-size:11.5px;color:#5d656e}
+.row .name{font-size:13.4px;color:#dfdbd3}
 .row .crit{text-align:right;font-size:14px;color:#e4c98f}
 .row .avg{text-align:right;font-size:13px;color:#98a0a8}
 .row .avg.solo{text-align:right;color:#e4c98f;font-size:14px}
 .row.empty .name{color:#6d757e}
-.ft{margin-top:16px;font-size:11.5px;color:#6d757e;letter-spacing:.02em}
+.buffs{list-style:none}
+.buffs li{position:relative;padding:6.5px 0 6.5px 15px;font-size:12.4px;color:#b3bac2;border-top:1px solid rgba(35,41,48,.55);line-height:1.55}
+.buffs li:first-child{border-top:0}
+.buffs li::before{content:"";position:absolute;left:2px;top:14px;width:4px;height:4px;border-radius:50%;background:rgba(201,168,106,.72)}
 `
 
 /* ---------------- 面板渲染 ---------------- */
