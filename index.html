@@ -93,10 +93,10 @@
               <div class="view-switch" id="view-switch">
                 <button type="button" class="vs-btn active" data-mode="score">评分图</button>
                 <button type="button" class="vs-btn" data-mode="profile">综合面板</button>
+                <button type="button" class="vs-btn" data-mode="dmg">伤害面板</button>
               </div>
               <button class="btn icon" id="btn-zoom-out" title="缩小">−</button>
               <button class="btn icon" id="btn-zoom-in" title="放大">+</button>
-              <button class="btn" id="btn-dmg" title="伤害计算">伤害面板</button>
               <button class="btn primary" id="btn-png">下载 PNG</button>
             </div>
             <div class="dmg-cfg" id="dmg-cfg" style="display:none">
@@ -110,6 +110,7 @@
           </div>
           <p class="canvas-note" id="canvas-note">评分图由 miao-plugin 的 artis-mark 模板与算法渲染。</p>
           <p class="canvas-note" id="profile-note" style="display:none">综合面板：角色属性 / 天赋 / 圣遗物评分，数据来自 Enka。</p>
+          <p class="canvas-note" id="dmg-note" style="display:none">伤害面板：miao-plugin 引擎实时计算，换圣遗物、改敌人抗性立刻变。</p>
         </div>
       </div>
     </section>

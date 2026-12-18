@@ -728,11 +728,114 @@ async function computeDmg (e) {
   return e.dmgCalc
 }
 
+
+/* ---------------- 伤害面板（独立视图，自绘） ---------------- */
+// 参考 lolomi 的伤害页：左边角色身份，中间面板属性，下面是伤害清单。
+// 全部自己画，不走 miao 的深蓝模板，配色跟站点一致（暗底 + 金色细线）。
+const ELEM_HUE = {
+  pyro: '#e0705c', hydro: '#4cb4d8', cryo: '#8fc9d8', electro: '#a98ada',
+  anemo: '#6fb9a0', geo: '#d3a44e', dendro: '#93b955', physical: '#b3b0a8'
+}
+
+function buildDmgPanel (e) {
+  const p = e.profile || {}
+  const a = p.attr || {}
+  const w = p.weapon || {}
+  const t = p.talent || {}
+  const d = e.detail || {}
+  const dc = e.dmgCalc || {}
+  const rows = dc.dmgData || []
+  const hue = ELEM_HUE[e.char.elem] || ELEM_HUE.hydro
+  const splash = `assets/meta-gs/character/${e.char.name}/imgs/splash.webp`
+  const setStr = d.sets ? Object.keys(d.sets).map((k) => `${k} ×${d.sets[k]}`).join(' · ') : ''
+  const talStr = (t.a || t.e || t.q) ? `天赋 ${(t.a && t.a.level) || 0}/${(t.e && t.e.level) || 0}/${(t.q && t.q.level) || 0}` : ''
+  const stats = [
+    ['生命值', a.hp], ['攻击力', a.atk], ['防御力', a.def], ['元素精通', a.mastery],
+    ['暴击率', a.cpct], ['暴击伤害', a.cdmg], ['元素充能', a.recharge], ['伤害加成', a.dmg]
+  ].map(([k, v]) => `<div class="cell"><i>${k}</i><b>${v != null && v !== '' ? v : '—'}</b></div>`).join('')
+  const body = rows.length
+    ? rows.map((r, i) => {
+      const crit = r.dmg !== '' && r.dmg != null ? `${r.dmg}${r.unit || ''}` : ''
+      const avg = r.avg != null ? `${r.avg}${r.unit || ''}` : ''
+      return `<div class="row">
+        <span class="no">${i + 1}</span>
+        <span class="name">${r.title || ''}</span>
+        ${crit ? `<span class="crit">${crit}</span><span class="avg">${avg}</span>`
+    : `<span class="avg solo" style="grid-column:3 / span 2">${avg}</span>`}
+      </div>`
+    }).join('')
+    : '<div class="row empty"><span class="name" style="grid-column:2 / span 3">该角色暂无伤害计算数据</span></div>'
+  return `
+<div class="dmgp" style="--hue:${hue}">
+  <div class="hero">
+    ${splash ? `<div class="splash" style="background-image:url(${splash.split('/').map(encodeURIComponent).join('/')})"></div>` : ''}
+    <div class="who">
+      <div class="nm">${e.char.name}</div>
+      <div class="sub">Lv.${p.level || e.level} · ${p.cons || e.cons || 0}命 · ${ELEM_CN[e.char.elem] || ''} · ${WEAPON_CN[e.char.weapon] || ''}</div>
+      <div class="sub dim">${w.name ? `${w.name}${w.affix ? ` R${w.affix}` : ''}${w.level ? ` Lv.${w.level}` : ''}` : '武器未识别'}</div>
+    </div>
+    <div class="sc">
+      <em>${d.mark != null ? d.mark : '—'}</em>
+      <span>${d.markClass || ''}</span>
+    </div>
+  </div>
+  <div class="strip">
+    <span>${setStr || '圣遗物未识别'}</span><span class="dot"></span><span>${talStr}</span>
+  </div>
+  <div class="attrs">${stats}</div>
+  <div class="tbl">
+    <div class="th"><span class="no">#</span><span class="name">伤害类型</span><span class="crit">暴击伤害</span><span class="avg">期望伤害</span></div>
+    ${body}
+  </div>
+  <div class="ft">目标 ${dc.enemyLv || state.enemyLv} 级 · 抗性 ${state.enemyRes == null ? 10 : state.enemyRes}% · UID ${state.uid || '手动录入'} · miao-plugin 引擎</div>
+</div>`
+}
+
+const DMG_PANEL_CSS = `
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:660px;background:#0f1114;transform:scale(1.4545);transform-origin:0 0}
+.dmgp{
+  width:660px;padding:26px 30px 20px;color:#e8e5de;background:#0f1114;
+  font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.hero{position:relative;display:flex;align-items:flex-end;gap:14px;padding-bottom:16px;border-bottom:1px solid #232930;overflow:hidden}
+.hero .splash{position:absolute;right:-10px;top:-72px;width:300px;height:210px;background-size:cover;background-position:top center;opacity:.30;
+  -webkit-mask-image:linear-gradient(to left,#000 20%,transparent 88%);mask-image:linear-gradient(to left,#000 20%,transparent 88%)}
+.hero .who{position:relative;flex:1}
+.nm{font:600 27px/1.15 "Songti SC","Noto Serif CJK SC",serif;letter-spacing:.06em}
+.nm::after{content:"";display:block;width:34px;height:2px;margin-top:9px;background:var(--hue);opacity:.9}
+.sub{margin-top:8px;font-size:12.5px;color:#b9bfc6;letter-spacing:.02em}
+.sub.dim{color:#8d959d;margin-top:3px}
+.sc{position:relative;text-align:right;padding-bottom:2px}
+.sc em{display:block;font:600 32px/1 "tttgbnumber","DIN Alternate",Menlo,monospace;color:#c9a86a;font-style:normal}
+.sc span{display:inline-block;margin-top:6px;padding:1px 8px;border:1px solid rgba(201,168,106,.45);border-radius:2px;font-size:11px;letter-spacing:.14em;color:#c9a86a}
+.strip{display:flex;align-items:center;gap:9px;padding:12px 0 0;font-size:12px;color:#9aa2ab}
+.strip .dot{width:3px;height:3px;border-radius:50%;background:#3a424b}
+.attrs{display:grid;grid-template-columns:repeat(4,1fr);margin:16px 0 4px;border-top:1px solid #232930;border-left:1px solid #232930}
+.attrs .cell{border-right:1px solid #232930;border-bottom:1px solid #232930;padding:11px 12px 12px}
+.attrs i{display:block;font-style:normal;font-size:11px;color:#8d959d;letter-spacing:.04em}
+.attrs b{display:block;margin-top:5px;font-size:15px;font-weight:500;color:#f0ece4;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.tbl{margin-top:20px}
+.th,.row{display:grid;grid-template-columns:34px 1fr 118px 118px;align-items:center}
+.th{padding-bottom:9px;border-bottom:1px solid #232930;font-size:11.5px;color:#8d959d;letter-spacing:.05em}
+.th .crit,.th .avg{text-align:right}
+.row{padding:10px 0;border-bottom:1px solid rgba(35,41,48,.62);font-variant-numeric:tabular-nums}
+.row .no{font-size:12px;color:#5d656e}
+.row .name{font-size:13.5px;color:#dfdbd3}
+.row .crit{text-align:right;font-size:14px;color:#e4c98f}
+.row .avg{text-align:right;font-size:13px;color:#98a0a8}
+.row .avg.solo{text-align:right;color:#e4c98f;font-size:14px}
+.row.empty .name{color:#6d757e}
+.ft{margin-top:16px;font-size:11.5px;color:#6d757e;letter-spacing:.02em}
+`
+
 /* ---------------- 面板渲染 ---------------- */
 let rafId = 0
 function renderCurrentView (e) {
   cancelAnimationFrame(rafId)
   rafId = requestAnimationFrame(() => {
+    if (state.view === 'dmg') { renderDmgView(e); return }
     const isProfile = state.view === 'profile'
     const tpl = isProfile ? state.tplProfile : state.tpl
     if (!tpl || !e || !e.detail) {
@@ -798,6 +901,29 @@ function renderCurrentView (e) {
     frame.srcdoc = html
   })
 }
+
+// 伤害面板视图：引擎算完再画，高度按内容自适应
+async function renderDmgView (e) {
+  const frame = document.getElementById('preview-frame')
+  if (!frame) return
+  if (!e || !e.char) {
+    frame.srcdoc = '<body style="background:#0f1114;color:#59616a;font:13px/1.7 sans-serif;display:grid;place-items:center;height:600px;margin:0">先选一个角色</body>'
+    return
+  }
+  if (!e.dmgCalc) await computeDmg(e)
+  const base = new URL('.', location.href).href
+  frame.onload = () => {
+    try {
+      const doc = frame.contentDocument
+      const h = Math.max(doc.body.scrollHeight, doc.documentElement.scrollHeight, 600)
+      state.frameH = Math.round(h * 1.4545) + 2
+      frame.style.height = state.frameH + 'px'
+      layoutFrame()
+    } catch (err) { /* ignore */ }
+  }
+  frame.srcdoc = `<!DOCTYPE html><html lang="zh-cn"><head><meta charset="utf-8"><base href="${base}"><style>${DMG_PANEL_CSS}</style></head><body>${buildDmgPanel(e)}</body></html>`
+}
+
 function renderScoreImage (e) { renderCurrentView(e) }
 
 function layoutFrame () {
@@ -1121,7 +1247,6 @@ function bindEvent () {
   bindProxyDialog()
   $('#btn-manual').addEventListener('click', () => openManual(null))
   $('#btn-png').addEventListener('click', downloadPng)
-  $('#btn-dmg').addEventListener('click', () => { window.open('https://lolomi.cn/', '_blank', 'noopener') })
   $('#btn-zoom-in').addEventListener('click', () => { state.zoom = Math.min(2, state.zoom + 0.15); layoutFrame() })
   $('#btn-zoom-out').addEventListener('click', () => { state.zoom = Math.max(0.5, state.zoom - 0.15); layoutFrame() })
   $$('#view-switch .vs-btn').forEach((b) => b.addEventListener('click', () => {
@@ -1129,10 +1254,11 @@ function bindEvent () {
     if (mode === state.view) return
     state.view = mode
     $$('#view-switch .vs-btn').forEach((x) => x.classList.toggle('active', x === b))
-    const note = $('#canvas-note'), pnote = $('#profile-note'), dcfg = $('#dmg-cfg')
-    if (note) note.style.display = mode === 'profile' ? 'none' : ''
+    const note = $('#canvas-note'), pnote = $('#profile-note'), dnote = $('#dmg-note'), dcfg = $('#dmg-cfg')
+    if (note) note.style.display = mode === 'score' ? '' : 'none'
     if (pnote) pnote.style.display = mode === 'profile' ? '' : 'none'
-    if (dcfg) dcfg.style.display = mode === 'profile' ? '' : 'none'
+    if (dnote) dnote.style.display = mode === 'dmg' ? '' : 'none'
+    if (dcfg) dcfg.style.display = (mode === 'profile' || mode === 'dmg') ? '' : 'none'
     if (state.selected) selectEntry(state.selected)
   }))
   // 伤害表条件：改敌人等级/抗性后就重算（当前角色）
