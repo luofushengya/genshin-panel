@@ -322,23 +322,35 @@
     fr.id = 'p-iframe'
     fr.setAttribute('title', title || '')
     fr.style.border = '0'
-    fr.style.width = '960px'
     fr.style.background = 'transparent'
+    fr.style.display = 'block'
     fr.style.transformOrigin = '0 0'
-    fr.addEventListener('load', () => {
+    const fit = () => {
       try {
         const d = fr.contentDocument
-        const h = Math.max(d.body.scrollHeight, d.documentElement.scrollHeight, 480)
-        const H = Math.round(h * 1.4545) + 2
+        if (!d) return
+        if (!d.getElementById('__fit0')) {
+          const st = d.createElement('style')
+          st.id = '__fit0'
+          st.textContent = 'html,body{margin:0!important;padding:0!important;background:transparent!important;}'
+          ;(d.head || d.documentElement).appendChild(st)
+        }
+        const el = d.querySelector('.elem-layout') || d.querySelector('.container') || d.body.firstElementChild || d.body
+        const r = el.getBoundingClientRect()
+        const W = Math.ceil(r.width) || 660
+        const H = Math.ceil(r.height) || 600
+        fr.style.width = W + 'px'
         fr.style.height = H + 'px'
-        const w = host.clientWidth || 360
-        const k = Math.min(1, w / 960)
+        const k = Math.min(1, (host.clientWidth || 360) / W)
         fr.style.transform = 'scale(' + k + ')'
         host.style.height = Math.round(H * k) + 'px'
       } catch (err) { /* ignore */ }
-    })
+    }
+    fr.addEventListener('load', fit)
     fr.srcdoc = html
     host.appendChild(fr)
+    const again = [120, 400, 900, 1600, 2600]
+    again.forEach((ms) => setTimeout(fit, ms))
   }
 
   /* 角色面板 = 三键 + 头像条 + 评分图 */
@@ -367,37 +379,43 @@
       + '<div class="p-frame" id="p-frame"></div>'
       + '<div class="p-fbar"><button id="p-save">存图 PNG</button><button id="p-refresh">重画</button></div></div></div>'
     frameMount($('#p-frame'), html, meta.t)
-    $$('.vsw button', host).forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const k = btn.dataset.v
-        if (isSr && k !== 'score') return toast('星铁目前只有评分图', true)
-        cardMode = k
-        renderCard()
-      })
-    })
-    $$('.csw', host).forEach((el) => el.addEventListener('click', () => {
-      const name = el.dataset.n
-      if (!name || !api) return
-      if (api.state.selected === name) return
-      api.selectEntry(name)
-      cardMode = cardMode || 'score'
-      renderCard()
-    }))
-    const save = $('#p-save', host)
-    if (save) save.addEventListener('click', () => {
-      const fr = $('#p-iframe', host)
-      if (!fr || !window.html2canvas) return toast('导出不可用', true)
-      toast('正在出图…')
-      window.html2canvas(fr.contentDocument.body, { scale: 2, backgroundColor: '#141018', useCORS: true })
-        .then((c) => { const a = document.createElement('a'); a.download = (st.selected || 'moxia') + '-' + meta.t + '.png'; a.href = c.toDataURL('image/png'); a.click() })
-        .catch(() => toast('出图失败', true))
-    })
-    const again = $('#p-refresh', host)
-    if (again) again.addEventListener('click', () => renderCard())
+  }
+
+  function saveShot () {
+    const api = A()
+    const st = api ? api.state : null
+    const fr = $('#p-iframe')
+    if (!fr || !st || !window.html2canvas) return toast('导出不可用', true)
+    toast('正在出图…')
+    window.html2canvas(fr.contentDocument.body, { scale: 2, backgroundColor: '#141018', useCORS: true })
+      .then((c) => { const a = document.createElement('a'); a.download = (st.selected || 'moxia') + '.png'; a.href = c.toDataURL('image/png'); a.click() })
+      .catch(() => toast('出图失败', true))
   }
 
   function bind () {
     ensureCardHost()
+    // 卡片里的三键 / 头像条：事件委托，重画多少次都有效
+    const cardBox = $('#result')
+    if (cardBox) cardBox.addEventListener('click', (ev) => {
+      const vb = ev.target.closest('.vsw button')
+      if (vb) {
+        const k = vb.dataset.v
+        if (game === 'sr' && k !== 'score') return toast('星铁目前只有评分图', true)
+        cardMode = k
+        return renderCard()
+      }
+      const cs = ev.target.closest('.csw')
+      if (cs) {
+        const name = cs.dataset.n
+        const api = A()
+        if (!name || !api) return
+        if (api.state.selected === name) return
+        api.selectEntry(name)
+        return renderCard()
+      }
+      if (ev.target.closest('#p-save')) return saveShot()
+      if (ev.target.closest('#p-refresh')) return renderCard()
+    })
     $('#tabs').addEventListener('click', (ev) => {
       const b = ev.target.closest('button[data-g]')
       if (b) setGame(b.dataset.g === 'sr' ? 'sr' : 'gs')
