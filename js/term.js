@@ -77,7 +77,7 @@
     if (!wrap) return
     $('#ncLabel').textContent = `UID CARD / ${g.sub}`
     $('#ncSrv').textContent = st.entries && st.entries.length ? g.srv : '未查询'
-    $('#ncUid').textContent = uid ? uid.split('').join(' ') : '— — — — — — — — —'
+    $('#ncUid').textContent = uid || '000000000'
     $('#ncName').textContent = st.nickname || (uid ? '旅行者' : '未连接')
 
     // 选中角色的信息优先，没有就用最高分角色
@@ -121,29 +121,32 @@
   }
 
   /* ---------------- 功能索引（左栏） ---------------- */
-  const FEATURES = [
-    { k: 'panel', n: '角色面板', en: 'CHARACTER PANEL' },
-    { k: 'profile', n: '综合面板', en: 'PROFILE' },
-    { k: 'score', n: '圣遗物评分', en: 'ARTIFACT MARK' },
-    { k: 'dmg', n: '伤害面板', en: 'DAMAGE' },
-    { k: 'codex', n: '角色列阵', en: 'ROSTER' },
-    { k: 'help', n: '使用说明', en: 'HOW IT WORKS' }
-  ]
+  const INDEX = {
+    gs: [['角色面板', '#面板', 'panel'], ['实时体力', '#体力', 'energy'], ['深境螺旋', '#深渊', 'abyss'], ['排行榜', '#排行榜', 'rank'],
+      ['我的角色', '#角色', 'chars'], ['抽卡统计', '#抽卡统计', 'gacha'], ['每日签到', '#签到', 'sign'], ['兑换码', '#兑换码', 'code']],
+    sr: [['角色面板', '*面板', 'panel'], ['开拓力', '*体力', 'energy'], ['忘却之庭', '*忘却', 'abyss'], ['排行榜', '*排行榜', 'rank'],
+      ['我的角色', '*角色', 'chars'], ['跃迁统计', '*抽卡统计', 'gacha'], ['每日签到', '*签到', 'sign'], ['兑换码', '*兑换码', 'code']]
+  }
   let view = 'panel'
+  function idxKey (k) { return k === 'chars' ? 'codex' : k }
   function renderIndex () {
     const box = $('#menu')
     if (!box) return
-    const st = A() ? A().state : null
-    const list = (st && st.entries) || []
+    const list = INDEX[game] || INDEX.gs
     const note = $('#gridNote')
-    if (note) note.textContent = list.length ? `${list.length} 名角色` : 'PREFIX #'
-    box.innerHTML = FEATURES.map((f, i) => `<div class="mi${view === f.k ? ' on' : ''}" data-v="${f.k}" tabindex="0" role="button">
+    if (note) note.textContent = 'PREFIX ' + (game === 'sr' ? '*' : '#')
+    box.innerHTML = list.map((m, i) => {
+      const same = idxKey(m[2]) === view || (m[2] === 'panel' && ['profile', 'score', 'dmg'].indexOf(view) >= 0)
+      const on = same ? ' on' : ''
+      return `<div class="mi${on}" data-v="${m[2]}" tabindex="0" role="button">
       <span class="n">${String(i + 1).padStart(2, '0')}</span>
-      <b class="nm">${esc(f.n)}</b>
-      <span class="cd">${esc(f.en)}</span>
-    </div>`).join('')
+      <span class="nm">${esc(m[0])}</span>
+      <span class="cd">${esc(m[1])}</span>
+      <span class="ar">◆</span>
+    </div>`
+    }).join('')
     $$('.mi', box).forEach((row) => {
-      const go = () => openView(row.dataset.v)
+      const go = () => openView(idxKey(row.dataset.v))
       row.addEventListener('click', go)
       row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go() } })
     })
@@ -152,10 +155,15 @@
   function openView (v) {
     view = v
     renderIndex()
+    mountViewSwitch()
     const st = A() ? A().state : null
     if (v === 'help') return helpCard()
     if (v === 'codex') return codexCard()
     if (v === 'profile' || v === 'score' || v === 'dmg') return legacyView(v)
+    if (v !== 'panel' && v !== 'codex' && v !== 'help') {
+      view = 'panel'; renderIndex(); mountViewSwitch()
+      return toast('这个板块还没接进来', true)
+    }
     backLegacy()
     window.__shellOwnsCard = false
     const cur = st && st.selected ? A().getEntry(st.selected) : null
@@ -171,22 +179,18 @@
     { k: 'dmg', t: '伤害' }
   ]
   function mountViewSwitch () {
-    const card = $('#panel-card .cb')
-    if (!card) return
-    const hero = $('.hero', card)
-    if (!hero) return
-    let row = $('.vsw', card)
-    if (!row) {
-      row = document.createElement('div')
-      row.className = 'vsw'
-      if (hero.nextSibling) card.insertBefore(row, hero.nextSibling)
-      else card.appendChild(row)
-    }
+    const row = $('#vsw')
+    if (!row) return
     const isSr = game === 'sr'
-    row.innerHTML = VIEW_BTNS.map((b) => `<button data-v="${b.k}"${isSr && b.k !== 'score' ? ' disabled' : ''}>${b.t}</button>`).join('')
+    row.innerHTML = VIEW_BTNS.map((b) => {
+      const on = view === b.k ? ' on' : ''
+      return `<button data-v="${b.k}" class="${on.trim()}"${isSr && b.k !== 'score' ? ' disabled' : ''}>${b.t}</button>`
+    }).join('')
     $$('button', row).forEach((btn) => {
       btn.addEventListener('click', () => {
         const k = btn.dataset.v
+        const st = A() ? A().state : null
+        if (!st || !st.selected) return toast('先输入 UID 查一次', true)
         if (isSr && k !== 'score') return toast('星铁目前只有评分图', true)
         legacyView(k)
       })
@@ -210,6 +214,7 @@
     view = mode
     window.__shellOwnsCard = true
     renderIndex()
+    mountViewSwitch()
     ensureCardHost()
     const html = (typeof window.__viewHtml === 'function' && window.__viewHtml(mode)) || ''
     const name = esc(st.selected || '')
@@ -425,6 +430,7 @@
 
     renderChips()
     renderIndex()
+    mountViewSwitch()
     const saved = (() => { try { return localStorage.getItem(LS_UID + 'gs') || '' } catch (e) { return '' } })()
     if (saved) { $('#cmdInput').value = saved; query(saved) } else {
       emptyCard('等待查询', 'STANDBY', ['输入 9 位 UID，读取角色面板。', '例：<u>209668948</u>'])
