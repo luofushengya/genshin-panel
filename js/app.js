@@ -510,7 +510,7 @@ function buildProfile (e) {
     isSr: false,
     isTraveler: ['旅行者', '空', '荧'].includes(c.name),
     baseAttr: { hp: 15000, atk: 240, def: 750 },
-    getArtisCfg () { return MiaoCore.rules[c.name] || false },
+    getArtisCfg () { return MiaoCore.rulesGs[c.name] || false },
     displayName: c.name
   }
   const artisMap = e.artis

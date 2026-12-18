@@ -18,7 +18,7 @@
     <div class="detail">
       <div class="char-name">{{data.displayName}}</div>
       <div class="char-lv">UID {{uid}} - Lv.{{data.level}}
-        <span class="cons cons-{{data.cons}} {{data.exCons ? 'has-ex-cons' : ''}}">{{data.cons}}命</span>
+        <span class="cons cons-{{data.cons}} {{data.exCons ? 'has-ex-cons' : ''}}">{{if game==='sr'}}星魂{{data.cons}}{{else}}{{data.cons}}命{{/if}}</span>
       </div>
       <div class="cont">
         <div class="item arti-stat">
@@ -86,8 +86,8 @@
                 {{else}} 
                 {{set elemMapSr = {火:'fire',冰:'ice',风:'wind',雷:'elec',量子:'quantum',虚数:'imaginary',物理:'phy', } }}
                 {{set elemKey = game==='sr' ? elemMapSr[data.elem] : data.elem }} 
-                {{set mainWeight=charCfg?.attrs[ds.main?.key===elemKey?'dmg':ds.main?.key]?.weight || 0}} *{{(50 + 50 *
-                mainWeight / charCfg.posMaxMark["m"+idx] ).toFixed(0)}}%
+                {{set mainWeight=(charCfg?.attrs[ds.main?.key===elemKey?'dmg':ds.main?.key]?.weight || 0)}} *{{(50 + 50 *
+                mainWeight / (charCfg.posMaxMark["m"+idx] || 100) ).toFixed(0)}}%
                 {{/if}}
               {{/if}} 
             </span>
