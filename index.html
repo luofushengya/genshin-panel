@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1120">
-<title>星盘 · 原神 / 星铁面板评分</title>
+<title>匣中 · 原神 / 星铁面板评分</title>
 <link rel="stylesheet" href="css/terminal.css">
 <link rel="stylesheet" href="css/extra.css">
 </head>
@@ -13,6 +13,8 @@
 <div id="bgArt">
   <img class="bg-img" id="bgA" alt="" referrerpolicy="no-referrer">
   <img class="bg-img" id="bgB" alt="" referrerpolicy="no-referrer">
+  <div class="bg-wall" id="bgWall"></div>
+  <div class="fx" id="fxLayer"></div>
   <div class="bg-veil" id="bgVeil"></div>
 </div>
 <div class="bg"><span class="glow"></span><span class="ring"></span><span class="slash"></span></div>
@@ -20,11 +22,11 @@
 <div class="wrap">
   <div class="top">
     <div class="emblem"><span>✦</span></div>
-    <div><div class="tt">星盘</div><div class="en" id="en">STAR PANEL / ARTIFACT SCORING</div></div>
+    <div><div class="tt">匣中</div><div class="en" id="en">XIAZHONG / ARTIFACT SCORING</div></div>
     <div class="top-actions"><span class="ver" id="ver">v1.0</span>
-      <button class="set-btn" id="helpBtn" aria-label="使用说明" title="使用说明">
+      <button class="set-btn" id="setBtn" aria-label="外观设置" title="外观设置">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-          <circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6v.4"/><path d="M12 17.1h.01"/></svg>
+          <circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
       </button>
     </div>
   </div>
@@ -37,7 +39,7 @@
     <div class="nc-corners"><i></i><i></i><i></i><i></i></div>
     <span class="nc-mote m1"></span><span class="nc-mote m2"></span><span class="nc-mote m3"></span><span class="nc-mote m4"></span>
     <div class="nc-mark"></div>
-    <div class="nc-top"><span class="lb" id="ncLabel">UID CARD / 提瓦特名片</span><span class="sv" id="ncSrv">未查询</span></div>
+    <div class="nc-top"><span class="lb" id="ncLabel">UID CARD / 匣中</span><span class="sv" id="ncSrv">未查询</span></div>
     <div class="nc-main">
       <div class="nc-left">
         <div class="nc-uid-lb">UID</div>
@@ -76,9 +78,9 @@
             <circle cx="100" cy="100" r="94" fill="none" stroke="url(#arcg2)" stroke-width="2.2" stroke-dasharray="92 498" stroke-linecap="round"/>
           </svg>
           <div class="av-core">
-            <img class="av-img" id="ncFace" alt="" referrerpolicy="no-referrer">
+            <img class="av-img" id="ncFace" src="assets/nc-avatar.jpg" alt="" referrerpolicy="no-referrer">
             <div class="av-el" id="ncEl" style="display:none"></div>
-            <div class="av-plate"><div class="n" id="ncPlateName">星盘</div><div class="e" id="ncPlateSub">STANDBY</div></div>
+            <div class="av-plate"><div class="n" id="ncPlateName">匣中</div><div class="e" id="ncPlateSub">STANDBY</div></div>
           </div>
         </div>
       </div>
@@ -87,27 +89,100 @@
 
   <div class="workspace">
     <div class="pane pane-left">
-      <div class="sec"><span class="dia"></span><b>角色列阵</b><em id="rosterNote">—</em></div>
+      <div class="sec"><span class="dia"></span><b>功能索引</b><em id="gridNote">PREFIX #</em></div>
       <div class="menu" id="menu"></div>
       <div class="cmd"><div class="box"><span class="ps">&gt;</span>
-        <input id="cmdInput" placeholder="输入 9 位 UID" inputmode="numeric" autocomplete="off" maxlength="9"/></div>
-        <button id="sendBtn">查询</button></div>
+        <input id="cmdInput" placeholder="输入 9 位 UID 或角色名" autocomplete="off" maxlength="24"/></div>
+        <button id="sendBtn">执行</button></div>
       <div class="chips" id="chips"></div>
     </div>
     <div class="pane pane-right"><div class="result" id="result"></div></div>
   </div>
 
-  <div class="foot">— 星盘 · 算法同 miao-plugin · 数据来自 Enka / mihomo —</div>
+  <div class="foot">— 匣中 · 算法同 miao-plugin · 数据来自 Enka / mihomo —</div>
 </div>
 
 <div class="toast" id="toast"></div>
 
+<div class="set-mask" id="setMask"></div>
+<aside class="set-panel" id="setPanel" aria-label="外观设置">
+ <div class="set-h"><span class="dia"></span><b>外观设置</b><em>APPEARANCE</em>
+  <button class="set-close" id="setClose" aria-label="关闭">×</button></div>
+ <div class="set-lb">固定动态壁纸 / LIVE WALLPAPERS</div>
+ <div class="sw-grid" id="fxGrid"></div>
+ <div class="set-lb">随机壁纸 / RANDOM API</div>
+ <div class="api-stack">
+  <div class="api-card" data-src="randGs">
+   <div class="pv-rand pv-gs"></div>
+   <div class="api-meta"><b>原神随机壁纸</b><small>栗次元 API · 桌面横图 / 移动竖图</small>
+    <span class="api-tag" data-tag="randGs">每 30 秒换一张</span></div>
+  </div>
+  <div class="api-card" data-src="randSr">
+   <div class="pv-rand pv-sr"></div>
+   <div class="api-meta"><b>星铁随机壁纸</b><small>like.Firefly 综合图库 · 4 万+ 张随机图片</small>
+    <span class="api-tag" data-tag="randSr">每 30 秒换一张</span></div>
+  </div>
+ </div>
+ <div class="endpoint-row" id="epRow"></div>
+ <div class="rot-row"><span>自动轮换</span><div class="rot-btns" id="rotBtns"></div></div>
+ <div class="set-lb">画面调节 / DISPLAY</div>
+ <div class="set-row"><span>动态效果</span><div class="tgl on" id="fxTgl"></div></div>
+ <div class="set-row"><span>背景暗化</span><input type="range" id="veilRange" min="30" max="100" value="62"/><span class="vv" id="veilV">62%</span></div>
+ <div class="set-row"><span>背景虚化</span><input type="range" id="blurRange" min="0" max="10" value="0"/><span class="vv" id="blurV">0px</span></div>
+ <div class="set-lb">交互反馈 / FEEDBACK</div>
+ <div class="set-row"><span>点击特效</span><div class="tgl on" id="tapTgl"></div></div>
+ <div class="set-row"><span>音效</span><div class="tgl on" id="sndTgl"></div></div>
+ <div class="set-row"><span>音量</span><input type="range" id="sndRange" min="0" max="100" value="50"/><span class="vv" id="sndV">50%</span></div>
+ <div class="set-row"><span>音效方案</span><div class="opt-btns" id="sndPackBtns"></div></div>
+ <div class="set-row"><span>特效样式</span><div class="opt-btns" id="fxStyleBtns"></div></div>
+ <div class="set-row"><span>特效大小</span><input type="range" id="fxScaleRange" min="60" max="160" value="100"/><span class="vv" id="fxScaleV">100%</span></div>
+ <div class="set-lb">头像框特效 / AVATAR FRAME</div>
+ <div class="opt-btns" id="frameBtns"></div>
+ <div style="margin:10px 0 2px"><button class="set-btn2" id="previewFx" style="width:100%">试听音效 + 预览特效 ✧</button></div>
+ <div class="set-lb">操作 / ACTIONS</div>
+ <div style="display:flex;gap:8px"><button class="set-btn2" id="refreshBg">换一张 ↻</button>
+  <button class="set-btn2" id="resetSet">恢复默认</button></div>
+ <div class="set-status" id="setStatus"></div>
+</aside>
+
+<div class="mu-dock" id="muDock" title="拖动移动 · 点击展开详情">
+ <div class="mu-disc" id="muDisc"><div class="mu-hole"></div></div>
+</div>
+<div class="mu-win" id="muWin" aria-label="音乐悬浮窗">
+ <div class="mu-h" id="muHead"><span class="mu-dot"></span><b>播放详情</b><em>NETEASE CLOUD</em>
+  <button id="muClose" aria-label="收起">×</button></div>
+ <div class="mu-hero">
+  <div class="mu-disc mu-cover" id="muCover"><div class="mu-hole"></div></div>
+  <div class="mu-info"><b id="muTitle">未接入曲目</b><small id="muArtist">粘贴网易云链接开始</small>
+   <div><span class="mu-tag" id="muTag">未接入</span>
+    <span class="mu-eq"><i></i><i></i><i></i><i></i></span></div></div>
+ </div>
+ <div class="mu-prog"><span id="muCur">0:00</span><div class="mu-track" id="muTrack"><i id="muFill"></i></div><span id="muDur">3:30</span></div>
+ <div class="mu-ctrl">
+  <button id="muPrev" aria-label="上一首">⏮</button><button id="muPlay" class="play" aria-label="播放/暂停">▶</button>
+  <button id="muNext" aria-label="下一首">⏭</button>
+  <button id="muListBtn" aria-label="打开目录" title="播放目录">☰</button><button id="muOpen" title="在网易云打开">↗</button>
+ </div>
+ <div class="mu-list" id="muList">
+  <div class="mu-list-h">播放目录 / PLAYLIST <span id="muListCount">0 首</span></div>
+  <div class="mu-rows" id="muRows"></div>
+  <div class="mu-list-foot"><button id="muListExt">↗ 在网易云打开歌单目录</button></div>
+ </div>
+ <div class="mu-link">
+  <div class="mu-lb">接入 / NETEASE LINK</div>
+  <div class="mu-in"><input id="muId" placeholder="粘贴歌曲 / 歌单链接或 ID" autocomplete="off"/>
+   <button id="muBind">接入</button></div>
+  <div class="mu-tip" id="muTip">支持 music.163.com 歌曲 / 歌单链接或纯数字 ID</div>
+ </div>
+ <div class="mu-frame" id="muFrame"></div>
+</div>
+
 <div id="legacy" hidden aria-hidden="true" style="display:none">
 <header class="appbar">
   <a class="brand" href="#" aria-label="首页">
-    <span class="brand-mark">星</span>
+    <span class="brand-mark">匣</span>
     <span class="brand-text">
-      <b>星盘</b>
+      <b>匣中</b>
       <i>原神 / 星铁 · miao-plugin 同源算法</i>
     </span>
   </a>
@@ -119,7 +194,7 @@
 
   <form class="uid-form" id="uid-form" autocomplete="off">
     <label class="uid-label" for="uid-input">UID</label>
-    <input id="uid-input" inputmode="numeric" pattern="[0-9]*" maxlength="9" placeholder="输入 9 位 UID">
+    <input id="uid-input" inputmode="numeric" pattern="[0-9]*" maxlength="9" placeholder="输入 9 位 UID" value="209668948">
     <button type="submit" id="btn-query">查询</button>
   </form>
 
@@ -327,6 +402,7 @@
 <script defer src="js/html2canvas.min.js"></script>
 <script defer src="js/panel.js"></script>
 <script defer src="js/app.js"></script>
+<script defer src="js/shell.js"></script>
 <script defer src="js/term.js"></script>
 </body>
 </html>
