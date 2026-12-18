@@ -340,6 +340,7 @@ function parseRelic (eq) {
 async function fetchSr (uid) {
   const custom = buildProxyUrl(customProxy() || '', uid)
   const urls = [
+    `api/mihomo?uid=${uid}`,
     custom ? custom + (custom.includes('?') ? '&' : '?') + 'game=sr' : '',
     `https://api.mihomo.me/sr_info_parsed/${uid}?lang=chs`
   ].filter(Boolean)
@@ -699,10 +700,10 @@ function buildProfileExtras (e, profile) {
     attrs: wattrs,
     desc: wDesc ? { desc: wDesc.desc || '', affixTitle: wDesc.affixTitle || '', affixText: wDesc.affixText || '' } : {}
   })
-  // 伤害计算图：走 enka-proxy 的 /lolomi 路由（lolomi.cn 只允许自家 Referer）
+  // 伤害计算图：走同源的 api/lolomi 路由（lolomi.cn 只允许自家 Referer）
   const uid = String(state.uid || e.uid || '').trim()
   if (/^\d{9}$/.test(uid) && w.name) {
-    e.dmgImage = `https://enka-proxy.luofushengya.workers.dev/lolomi?uid=${uid}&char=${encodeURIComponent(c.name)}&view=` + encodeURIComponent('伤害')
+    e.dmgImage = `api/lolomi?uid=${uid}&char=${encodeURIComponent(c.name)}&view=` + encodeURIComponent('伤害')
   }
   return profile
 }

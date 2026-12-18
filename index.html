@@ -212,7 +212,7 @@
   <div class="drawer-body">
     <p class="hint">浏览器直连 Enka 会被 CORS 拦截。部署 Cloudflare Worker（包内 <code>tools/enka-worker.js</code>）后，把地址填在这里，之后打开站点无需再带参数。</p>
     <div class="form-row">
-      <label>代理地址（支持 {uid} 占位）<input id="proxy-input" placeholder="https://xxx.workers.dev/?uid={uid}"></label>
+      <label>代理地址（留空即用站点自带的同源代理；也可填 {uid} 占位的外部地址）<input id="proxy-input" placeholder="留空 = 同源 /api/enka"></label>
     </div>
     <div class="drawer-actions">
       <button type="button" class="btn" id="btn-proxy-clear">清除</button>
