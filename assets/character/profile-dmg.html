@@ -2,8 +2,9 @@
 
 {{block 'css'}}
 <link rel="stylesheet" type="text/css" href="{{_res_path}}/character/profile-detail.css"/>
-  /* 伤害面板：圣遗物卡片（武器 + 5 件）整块不要，位置让给伤害表 */
+  /* 伤害面板：圣遗物相关全部不要（评分/词条统计 + 武器与 5 件卡片），只留伤害表与 Buff 列表 */
   .artis{display:none!important}
+  .arti-mark-cont{display:none!important}
 {{/block}}
 
 {{set weapon = data.weapon}}
