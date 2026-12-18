@@ -508,6 +508,17 @@ function scoreEntry (e) {
     allAttr = allAttr.slice(0, 9)
     for (let i = allAttr.length; i < 9; i++) allAttr[i] = {}
     detail.allAttr = allAttr
+    // 词条统计的 value 是纯数字（"50.1"），模板直接拼 +{{value}}，
+    // 百分号类词条（暴击率/爆伤/充能/大生命…）要补上 %，否则看着像漏了数字。
+    // 元素伤害类词条 key 是 anemo/pyro…，格式统一按 dmg 配置走。
+    const fmtAttr = (it) => {
+      if (!it || !it.key || it.value == null) return it
+      const am = (DATA.arti && DATA.arti.attrMap) || {}
+      const cfg = am[it.key] || (/^(anemo|geo|electro|dendro|hydro|pyro|cryo|phy|physical)$/.test(it.key) ? am.dmg : null)
+      if (cfg && cfg.format === 'pct' && !/%$/.test(String(it.value))) it.value = String(it.value) + '%'
+      return it
+    }
+    allAttr.forEach(fmtAttr)
     e.profile = profile
     buildProfileExtras(e, profile)
     e.cfg = cfg
@@ -666,7 +677,24 @@ async function computeDmg (e) {
     res = null
   }
   if (!res || !res.dmgData || !res.dmgData.length) { e.dmgCalc = null; e._dmgKey = key; return null }
-  e.dmgCalc = { dmgData: res.dmgData, enemyLv: res.enemyLv, enemyName: res.enemyName, createdBy: res.createdBy }
+  // 清洗伤害行：
+  // ① dmg/avg 都不是有效数字的行（护盾量、提升值算不出来）直接丢掉，免得整行 undefined；
+  // ② 只有 avg 的行（治疗量、基础伤害提升值这类非伤害量）把 dmg 置空，
+  //    让模板走合并单元格只显示一个数，不在「暴击伤害」列留个 '-'；
+  // ③ 提升值/加成/减抗这类本来是百分比的，没有单位就补 %。
+  const numOf = (v) => (/^\s*-?[\d,.]+\s*%?\s*$/.test(String(v))) ? parseFloat(String(v).replace(/[,%]/g, '')) : NaN
+  const rows = []
+  for (const row of res.dmgData) {
+    const dOk = !isNaN(numOf(row.dmg))
+    const aOk = !isNaN(numOf(row.avg))
+    if (!dOk && !aOk) continue
+    let unit = row.unit || ''
+    const title = String(row.title || '')
+    if (!unit && /(提升值|加成|减抗|增伤|比例|效率|转化)/.test(title)) unit = '%'
+    rows.push(dOk ? Object.assign({}, row, { unit }) : Object.assign({}, row, { dmg: '', unit }))
+  }
+  if (!rows.length) { e.dmgCalc = null; e._dmgKey = key; return null }
+  e.dmgCalc = { dmgData: rows, enemyLv: res.enemyLv, enemyName: res.enemyName, createdBy: res.createdBy }
   e._dmgKey = key
   return e.dmgCalc
 }
