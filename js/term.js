@@ -35,7 +35,7 @@
   }
   const toast = (m, e) => window.__uiToast(m, e)
 
-  const BUILD = '20261219l'
+  const BUILD = '20261219m'
   function mountBadge () {
     if ($('#buildTag')) return
     const d = document.createElement('div')
@@ -573,6 +573,27 @@
     return { char: isSr ? '角色' : '角色', weapon: isSr ? '光锥' : '武器', normal: '常驻', mix: '集录', all: '全部' }[k] || k
   }
 
+  let gCancel = false
+  let gT0 = 0
+
+  function gProg (mode, text, side, pct) {
+    const box = $('#g-progbox')
+    if (!box) return
+    const txt = $('#g-prog')
+    const sd = $('#g-side')
+    const bar = $('#g-bar')
+    if (mode === 'hide') { box.className = ''; return }
+    box.className = 'on' + (mode === 'err' ? ' err' : '') + (mode === 'ok' ? ' ok' : '') + (mode === 'run' && pct == null ? ' ind' : '')
+    if (txt) txt.innerHTML = text || ''
+    if (sd) sd.innerHTML = side || ''
+    if (bar) bar.style.width = (mode === 'ok' ? 100 : (pct == null ? 0 : Math.max(2, Math.min(99, pct)))) + '%'
+  }
+
+  function gElapsed () {
+    const n = Math.round((Date.now() - gT0) / 1000)
+    return (n < 60 ? n + 's' : Math.floor(n / 60) + 'm' + (n % 60) + 's')
+  }
+
   function gachaCard () {
     const host = ensureCardHost()
     if (!host) return
@@ -595,7 +616,8 @@
         + '<div id="g-pastebox" style="display:none;margin-top:12px">'
         + '<textarea id="g-text" spellcheck="false" placeholder="粘抽卡链接，或整个 UIGF 的 JSON，然后点解析" style="width:100%;height:150px;background:#181320;color:#d9cde8;border:1px solid #322a3d;border-radius:10px;padding:10px;font:12px/1.5 ui-monospace,monospace;resize:vertical"></textarea>'
         + '<div class="vsw" style="margin-top:10px"><button id="g-parse">解析</button></div></div>'
-        + '<div id="g-prog" class="p-note" style="padding-top:8px;min-height:18px"></div>'
+        + '<div id="g-progbox"><div class="gp-track" id="g-track"><i id="g-bar"></i></div>'
+        + '<div class="gp-txt"><span id="g-prog"></span><span id="g-side"></span></div></div>'
         + '<input type="file" id="g-file" accept=".json,application/json" hidden></div></div>'
       bindGachaImport()
       return
@@ -633,50 +655,77 @@
       if (box) box.style.display = box.style.display === 'none' ? '' : 'none'
     })
     const parse = $('#g-parse')
-    if (parse) parse.addEventListener('click', () => gachaImport(($('#g-text') && $('#g-text').value) || ''))
+    if (parse) parse.addEventListener('click', () => {
+      const v = ($('#g-text') && $('#g-text').value) || ''
+      gProg('hide')
+      if (!v.trim()) return toast('先把链接或 JSON 粘进来', true)
+      gachaImport(v.trim())
+    })
   }
 
   async function gachaFromLink (text) {
     const g = G()
     if (!g) return
     let src
-    try { src = new URL(text) } catch (e) { return toast('这不像一条链接', true) }
+    try { src = new URL(text) } catch (e) { gProg('err', '这不像一条链接', ''); return toast('这不像一条链接', true) }
     const isSr = /hkrpg/.test(src.hostname)
     const types = isSr ? [11, 12, 1] : [301, 302, 200, 500]
-    const prog = $('#g-prog')
-    const setp = (t) => { if (prog) prog.textContent = t }
+    const NAME = { 301: '角色池', 302: '武器池', 200: '常驻池', 500: '集录池', 11: '角色池', 12: '光锥池', 1: '常驻池' }
     const all = []
+    gCancel = false
+    gT0 = Date.now()
+    gProg('run', '正在连接米哈游…', '<u id="g-cancel">取消</u>')
+    let poolIdx = 0
+    let lastText = ''
     try {
       for (const t of types) {
+        if (gCancel) throw new Error('已取消')
         let end = '0'
         let pages = 0
         let got = 0
+        const nm = NAME[t] || ('池 ' + t)
+        gProg('run', '切换到<b>' + nm + '</b>…', '<u id="g-cancel">取消</u>　' + gElapsed(), (poolIdx / types.length) * 100)
         while (pages < 400) {
+          if (gCancel) throw new Error('已取消')
           const u = '/api/gacha?url=' + encodeURIComponent(text) + '&type=' + t + '&end_id=' + end
-          const r = await fetch(u)
-          const j = await r.json().catch(() => null)
-          if (!j) throw new Error('接口返回的不是 JSON')
-          if (j.error) throw new Error(j.error)
-          if (j.retcode !== 0) throw new Error((j.message || '') + ' (' + j.retcode + ')')
+          const ctl = new AbortController()
+          const timer = setTimeout(() => { try { ctl.abort() } catch (e2) {} }, 15000)
+          let r = null
+          try {
+            r = await fetch(u, { signal: ctl.signal })
+          } catch (e) {
+            throw new Error(e && e.name === 'AbortError' ? (nm + ' 第 ' + (pages + 1) + ' 页 15 秒没回应') : ('网络断了：' + String((e && e.message) || e).slice(0, 30)))
+          } finally { clearTimeout(timer) }
+          let j = null
+          try { j = await r.json() } catch (e) { j = null }
+          if (!j) throw new Error('接口没返回 JSON（HTTP ' + r.status + '）')
+          if (j.error) throw new Error('接口报错：' + j.error)
+          if (j.retcode !== 0) throw new Error((j.message || '米哈游返回错误') + '（' + j.retcode + '）')
           const list = (j.data && j.data.list) || []
           if (!list.length) break
           list.forEach((x) => { x.gacha_type = String(t); all.push(x) })
           got += list.length
           pages++
           end = list[list.length - 1].id
-          const lbl = { 301: '角色', 302: '武器', 200: '常驻', 500: '集录', 11: '角色', 12: '光锥', 1: '常驻' }[t] || t
-          setp(lbl + '：已抓 ' + got + ' 条')
+          lastText = nm + ' · 第 ' + pages + ' 页 · 已抓 <b>' + all.length + '</b> 条'
+          gProg('run', lastText, '<u id="g-cancel">取消</u>　' + gElapsed(), (poolIdx / types.length) * 100 + Math.min(24, pages))
           if (list.length < 20) break
         }
+        poolIdx++
+        gProg('run', nm + ' 抓完，共 <b>' + got + '</b> 条', '<u id="g-cancel">取消</u>　' + gElapsed(), (poolIdx / types.length) * 100)
       }
     } catch (e) {
       const msg = String((e && e.message) || e)
-      const expired = /authkey|timeout|-101|-100|100\b/.test(msg)
-      setp('')
-      return toast(expired ? '链接过期了，从游戏里重新复制一条' : '抓取失败：' + msg.slice(0, 40), true)
+      const expired = /authkey|timeout|已过期|-101|-100/.test(msg)
+      const show = /已取消/.test(msg) ? '已取消，什么都没存'
+        : expired ? '链接过期了，从游戏里重新复制一条'
+          : msg.slice(0, 60)
+      gProg('err', show, gElapsed())
+      return toast(show, true)
     }
-    setp('')
-    if (!all.length) return toast('这条链接里没有记录', true)
+    if (!all.length) { gProg('err', '这条链接里没有记录', gElapsed()); return toast('这条链接里没有记录', true) }
+    gProg('ok', '抓完了，共 <b>' + all.length + '</b> 条，正在画图…', gElapsed())
+    await new Promise((r) => setTimeout(r, 500))
     return gachaImport(JSON.stringify(all))
   }
 
@@ -688,9 +737,10 @@
     try {
       out = g.parse(text)
     } catch (e) {
-      return toast('JSON 读不了：' + String((e && e.message) || e).slice(0, 40), true)
+      gProg('err', 'JSON 读不了：' + String((e && e.message) || e).slice(0, 40), '')
+      return toast('JSON 读不了', true)
     }
-    if (!out || !out.count) return toast('没找到抽卡记录，检查一下文件对不对', true)
+    if (!out || !out.count) { gProg('err', '没找到抽卡记录，检查一下文件对不对', ''); return toast('没找到抽卡记录，检查一下文件对不对', true) }
     const api0 = A()
     const curUid = (api0 && api0.state && api0.state.uid) || ''
     if (curUid) {
@@ -750,6 +800,7 @@
         if (row === 'gkind') { gachaKind = gb.dataset.k; return gachaRender() }
         if (row === 'gpool') { gachaPool[game] = gb.dataset.k; return gachaRender() }
       }
+      if (ev.target.closest('#g-cancel')) { gCancel = true; gProg('run', '正在中断…', ''); return }
       if (ev.target.closest('#g-save')) return saveGacha()
       if (ev.target.closest('#g-import')) { gachaImportMode = true; return gachaCard() }
       if (ev.target.closest('#g-clear')) {

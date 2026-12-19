@@ -158,3 +158,20 @@
 /* 角色面板头像下的三个视图键 */
   color:var(--ink);background:rgba(11,17,32,.72);border:1px solid var(--line);transition:.2s;}
   background:rgba(11,17,32,.55);border:1px solid var(--line);transition:.2s;}
+
+/* ── 抽卡抓取进度条 ── */
+#g-progbox{display:none;margin:16px 0 2px;}
+#g-progbox.on{display:block;}
+.gp-track{position:relative;height:4px;background:var(--line);overflow:hidden;}
+.gp-track i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--gold);transition:width .35s ease;}
+#g-progbox.ind .gp-track{background:linear-gradient(90deg,var(--line2),var(--fill),var(--line2));background-size:220% 100%;animation:skel 1.6s linear infinite;}
+#g-progbox.ind .gp-track i{width:30%!important;background:linear-gradient(90deg,transparent,var(--gold),transparent);animation:gpRun 1.15s cubic-bezier(.45,.05,.4,.95) infinite;}
+@keyframes gpRun{0%{transform:translateX(-110%)}100%{transform:translateX(360%)}}
+.gp-txt{display:flex;justify-content:space-between;gap:12px;margin-top:9px;font:10px/1.7 var(--mono);letter-spacing:.6px;color:var(--dim);}
+.gp-txt b{color:var(--gold2);font-weight:400;}
+.gp-txt u{text-decoration:none;border-bottom:1px solid var(--dim);color:var(--dim);cursor:pointer;}
+#g-progbox.ok .gp-track i{background:var(--gold2);}
+#g-progbox.err .gp-track{background:var(--line);animation:none;}
+#g-progbox.err .gp-track i{width:100%!important;background:#8f3a32;animation:none;}
+#g-progbox.err .gp-txt{color:#c8766a;}
+#g-progbox.err .gp-txt b{color:#c8766a;}
