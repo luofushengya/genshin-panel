@@ -1104,8 +1104,11 @@ function renderCurrentView (e) {
     const isSr = state.game === 'sr'
     const isNative = state.view === 'native' && !isSr
     const cardBox = $('#panel-card'), frameBox = $('#frame-box')
-    if (cardBox) cardBox.style.display = isNative ? '' : 'none'
-    if (frameBox) frameBox.style.display = isNative ? 'none' : ''
+    // 新版外壳自己管卡片（__shellOwnsCard），这里再改 display 会把它直接隐藏掉
+    if (!window.__shellOwnsCard) {
+      if (cardBox && !window.__shellOwnsCard) cardBox.style.display = isNative ? '' : 'none'
+      if (frameBox) frameBox.style.display = isNative ? 'none' : ''
+    }
     if (isNative && !window.__shellOwnsCard && typeof renderPanelCard === 'function') renderPanelCard(e)
     const isProfile = state.view === 'profile' && !isSr
     const isDmg = state.view === 'dmg' && !isSr

@@ -35,7 +35,7 @@
   }
   const toast = (m, e) => window.__uiToast(m, e)
 
-  const BUILD = '20261219f'
+  const BUILD = '20261219h'
   function mountBadge () {
     if ($('#buildTag')) return
     const d = document.createElement('div')
@@ -65,6 +65,8 @@
       card.id = 'panel-card'
       box.appendChild(card)
     }
+    // app.js 里旧逻辑会把 #panel-card 的 display 设成 none，这里每次都复位
+    if (card.style.display === 'none') card.style.display = ''
     return card
   }
 
@@ -243,8 +245,26 @@
     const st = A() ? A().state : null
     const host = ensureCardHost()
     if (!host) return
+    const host2 = document.querySelectorAll('#panel-card')
+    const h0 = host2[0] || null
+    const rect = h0 ? h0.getBoundingClientRect() : null
+    const cs = h0 ? getComputedStyle(h0) : null
+    const frames = document.querySelectorAll('#p-frame iframe')
+    const frect = frames[0] ? frames[0].getBoundingClientRect() : null
     const info = {
       build: BUILD,
+      dom: {
+        cards: host2.length,
+        cardLen: h0 ? h0.innerHTML.length : -1,
+        cardRect: rect ? [Math.round(rect.width), Math.round(rect.height), Math.round(rect.top)] : null,
+        cardDisplay: cs ? cs.display : '',
+        cardOpacity: cs ? cs.opacity : '',
+        cardColor: cs ? cs.color : '',
+        faces: document.querySelectorAll('.csw').length,
+        iframes: frames.length,
+        frameRect: frect ? [Math.round(frect.width), Math.round(frect.height)] : null,
+        resultDisplay: (() => { const r = document.querySelector('#result'); return r ? getComputedStyle(r).display : '' })()
+      },
       game: game,
       view: view,
       cardMode: cardMode,
