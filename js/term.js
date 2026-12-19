@@ -267,8 +267,16 @@
     if (!e) return
     const st = A() ? A().state : null
     renderNamecard(st && st.player)
-    if (view === 'panel') { renderCard(); return }
-    renderIndex()
+    // 只要拿到角色数据就把结果区切回角色面板；以前这里看 view，停在
+    // 「我的角色 / 使用说明」时会只重画左栏，结果区一直是空白或骨架。
+    view = 'panel'
+    cardMode = cardMode || 'score'
+    try {
+      renderCard()
+    } catch (err) {
+      console.error(err)
+      emptyCard('面板渲染出错', 'RENDER ERROR', [String((err && err.message) || err), '把这段文字发我，我来修。'])
+    }
   }
 
   /* ---------------- 游戏切换 ---------------- */
