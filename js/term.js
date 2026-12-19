@@ -35,7 +35,7 @@
   }
   const toast = (m, e) => window.__uiToast(m, e)
 
-  const BUILD = '20261219j'
+  const BUILD = '20261219k'
   function mountBadge () {
     if ($('#buildTag')) return
     const d = document.createElement('div')
@@ -657,7 +657,7 @@
       return gachaCard()
     }
     toast('读到 ' + out.count + ' 条 ' + label + '记录')
-    gachaRender()
+    gachaCard()
   }
 
   async function gachaRender () {
@@ -704,10 +704,10 @@
         const g = G()
         gachaImportMode = false
         if (g) { g.clear(); try { localStorage.removeItem(LS_GACHA) } catch (e) {} }
-        toast(记录清掉了)
+        toast('记录清掉了')
         return gachaCard()
       }
-      const vb = ev.target.closest('.vsw button')
+      const vb = ev.target.closest('.vsw button[data-v]')
       if (vb) {
         const k = vb.dataset.v
         if (game === 'sr' && k === 'dmg') return toast('星铁的伤害面板还没接', true)
