@@ -461,17 +461,35 @@ function buildProfileSr (e) {
     attr[k + 'Plus'] = ''
   })
   // 技能图标走同源 sricon 代理，缺图也不会报错
-  const icon = (p) => (p ? 'api/sricon?p=' + encodeURIComponent(p) : '')
-  const SKILL_KEY = { Normal: 'a', BPSkill: 'e', Ultimate: 'q', Talent: 't' }
+  const icon = (p) => {
+    if (!p) return ''
+    // 行迹小节点（IconBreakUp/IconSpeed…）上游放在 icon/property/，mihomo 里写的是 icon/skill/
+    const q = /(^|\/)Icon[A-Za-z]+\.png$/.test(p) ? p.replace(/^icon\/skill\//, 'icon/property/') : p
+    return '../api/sricon?p=' + encodeURIComponent(q)
+  }
+  const SKILL_KEY = { Normal: 'a', BPSkill: 'e', Ultra: 'q', Ultimate: 'q', Talent: 't', MemoSkill: 'me', MemoTalent: 'mt' }
   const talent = {}
   const imgs = { splash: '' }
   ;(raw.skills || []).forEach((sk) => {
     const k = SKILL_KEY[sk.type]
     if (!k) return
+    // 同一个类型可能出现多次（强化普攻/强化战技，等级是 0），按等级最高的那条为准
+    const old = talent[k]
+    if (old && old.level > (sk.level || 0)) return
     talent[k] = { level: sk.level, original: sk.level, max: sk.max_level }
     imgs[k] = icon(sk.icon)
   })
   ;(raw.rank_icons || []).forEach((p, i) => { imgs['cons' + (i + 1)] = icon(p) })
+  // 行迹：skill_trees 前 4 条是大招/战技/普攻/天赋本体，第 5 条秘技，6~8 额外能力各带 3 个属性小节点
+  const trees = raw.skill_trees || []
+  const treeData = []
+  if (trees[4]) treeData.push({ type: 'talent', img: icon(trees[4].icon), value: trees[4].level })
+  const byParent = {}
+  trees.forEach((t) => { if (t.parent) (byParent[t.parent] = byParent[t.parent] || []).push(t) })
+  const walk = (t) => [t].concat((byParent[t.id] || []).flatMap(walk))
+  trees.slice(5, 8).forEach((t) => {
+    treeData.push(walk(t).map((x) => ({ img: icon(x.icon), value: x.level })))
+  })
   const splash = (state.game === 'sr' ? 'assets/meta-sr/' : 'assets/meta-gs/') + 'character/' +
     encodeURIComponent(c.name) + '/imgs/splash.webp'
   imgs.splash = splash
@@ -494,7 +512,7 @@ function buildProfileSr (e) {
   const char = {
     id: c.id, name: c.name, abbr: c.abbr || c.name, star: c.star, elem: c.elem,
     weapon: e.weapon && e.weapon.name, game: 'sr', isGs: false, isSr: true,
-    isTraveler: false, path: c.path,
+    isTraveler: false, path: c.weapon || '',
     baseAttr: { hp: 1200, atk: 600, def: 500 },
     getArtisCfg () { return (MiaoCore.rulesSr && MiaoCore.rulesSr[c.name]) || false },
     displayName: c.name
@@ -545,10 +563,10 @@ function buildProfileSr (e) {
   }
   const profile = {
     isProfile: true, game: 'sr', isGs: false, isSr: true, id: c.id, name: c.name,
-    uid: state.uid, elem: c.elem, path: c.path,
+    uid: state.uid, elem: c.elem, path: c.weapon || '',
     level: e.level, cons: e.cons, exCons: false,
     char, weapon, attr, talent,
-    imgs, treeData: [], hsr_paths: c.path || '',
+    imgs, treeData, hsr_paths: c.weapon || '',
     artis, displayName: c.name, costume: '', costumeSplash: '',
     hasData: true
   }
@@ -1050,7 +1068,7 @@ function buildViewHtml (mode, e) {
       // 模板里的图片路径是中文（assets/meta-gs/character/胡桃/...），
       // 先在上线前编码一遍，避免某些浏览器对非 ASCII 路径处理不一致。
       html = html.replace(/url\((assets\/[^)]+)\)/g, (m, p) => {
-        if (/^[a-z][a-z0-9+.-]*:/i.test(p)) return m
+        if (/^[a-z][a-z0-9+.-]*:/i.test(p) || p.indexOf('?') >= 0) return m
         const enc = p.split('/').map(encodeURIComponent).join('/')
         return `url(${enc})`
       })
