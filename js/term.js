@@ -35,7 +35,7 @@
   }
   const toast = (m, e) => window.__uiToast(m, e)
 
-  const BUILD = '20261219n'
+  const BUILD = '20261219o'
   function mountBadge () {
     if ($('#buildTag')) return
     const d = document.createElement('div')
@@ -688,19 +688,31 @@
         while (pages < 400) {
           if (gCancel) throw new Error('已取消')
           const u = '/api/gacha?url=' + encodeURIComponent(text) + '&type=' + t + '&end_id=' + end
-          const ctl = new AbortController()
-          const timer = setTimeout(() => { try { ctl.abort() } catch (e2) {} }, 15000)
-          let r = null
-          try {
-            r = await fetch(u, { signal: ctl.signal })
-          } catch (e) {
-            throw new Error(e && e.name === 'AbortError' ? (nm + ' 第 ' + (pages + 1) + ' 页 15 秒没回应') : ('网络断了：' + String((e && e.message) || e).slice(0, 30)))
-          } finally { clearTimeout(timer) }
           let j = null
-          try { j = await r.json() } catch (e) { j = null }
-          if (!j) throw new Error('接口没返回 JSON（HTTP ' + r.status + '）')
-          if (j.error) throw new Error('接口报错：' + j.error)
-          if (j.retcode !== 0) throw new Error((j.message || '米哈游返回错误') + '（' + j.retcode + '）')
+          for (let attempt = 0; attempt < 5; attempt++) {
+            const ctl = new AbortController()
+            const timer = setTimeout(() => { try { ctl.abort() } catch (e2) {} }, 15000)
+            let r = null
+            try {
+              r = await fetch(u, { signal: ctl.signal })
+            } catch (e) {
+              throw new Error(e && e.name === 'AbortError' ? (nm + ' 第 ' + (pages + 1) + ' 页 15 秒没回应') : ('网络断了：' + String((e && e.message) || e).slice(0, 30)))
+            } finally { clearTimeout(timer) }
+            j = null
+            try { j = await r.json() } catch (e) { j = null }
+            if (!j) throw new Error('接口没返回 JSON（HTTP ' + r.status + '）')
+            if (j.error) throw new Error('接口报错：' + j.error)
+            // -110 visit too frequently：米哈游限流，等一下重试
+            if (j.retcode === -110 || j.retcode === -1019) {
+              const wait = 1500 + attempt * 1500
+              gProg('run', '抽太快被拦了一下，等 ' + Math.round(wait / 1000) + ' 秒重试（第 ' + (attempt + 1) + ' 次）', '<u id="g-cancel">取消</u>　' + gElapsed(), (poolIdx / types.length) * 100)
+              await new Promise((rr) => setTimeout(rr, wait))
+              continue
+            }
+            if (j.retcode !== 0) throw new Error((j.message || '米哈游返回错误') + '（' + j.retcode + '）')
+            break
+          }
+          if (!j || j.retcode !== 0) throw new Error('连续被限流，歇一会儿再点')
           const list = (j.data && j.data.list) || []
           if (!list.length) break
           list.forEach((x) => { x.gacha_type = String(t); all.push(x) })
@@ -710,6 +722,7 @@
           lastText = nm + ' · 第 ' + pages + ' 页 · 已抓 <b>' + all.length + '</b> 条'
           gProg('run', lastText, '<u id="g-cancel">取消</u>　' + gElapsed(), (poolIdx / types.length) * 100 + Math.min(24, pages))
           if (list.length < 20) break
+          await new Promise((rr) => setTimeout(rr, 180))
         }
         poolIdx++
         gProg('run', nm + ' 抓完，共 <b>' + got + '</b> 条', '<u id="g-cancel">取消</u>　' + gElapsed(), (poolIdx / types.length) * 100)
