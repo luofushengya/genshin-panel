@@ -35,7 +35,7 @@
   }
   const toast = (m, e) => window.__uiToast(m, e)
 
-  const BUILD = '20261219k'
+  const BUILD = '20261219l'
   function mountBadge () {
     if ($('#buildTag')) return
     const d = document.createElement('div')
@@ -589,12 +589,13 @@
         ? '<p class="p-note">' + (isSr ? '原神' : '星铁') + '那边已经有记录，切一下游戏就能看。</p>'
         : ''
       host.innerHTML = head + '<div class="cb">'
-        + '<p class="p-note" style="padding:2px 0 12px">支持 UIGF 的 JSON（v2 / v3 / v4），原神和星铁的导出文件都能直接读。用 Snap.Hutao、社区抽卡导出工具或米游社的导出功能都行。解析全在本机，记录不会上传。</p>'
+        + '<p class="p-note" style="padding:2px 0 10px">两种都行：① 直接粘<b>抽卡链接</b>（游戏里「详情 → 抽卡记录」页复制的那条长链接），帮你翻完所有页；② 或者选一份 UIGF 的 JSON 文件。记录只留在本机，不会上传。</p>'
         + '<div class="vsw"><button id="g-pick">选 JSON 文件</button><button id="g-paste">粘贴文本</button></div>'
         + note
         + '<div id="g-pastebox" style="display:none;margin-top:12px">'
-        + '<textarea id="g-text" spellcheck="false" placeholder="把整个 JSON 粘进来，然后点解析" style="width:100%;height:150px;background:#181320;color:#d9cde8;border:1px solid #322a3d;border-radius:10px;padding:10px;font:12px/1.5 ui-monospace,monospace;resize:vertical"></textarea>'
+        + '<textarea id="g-text" spellcheck="false" placeholder="粘抽卡链接，或整个 UIGF 的 JSON，然后点解析" style="width:100%;height:150px;background:#181320;color:#d9cde8;border:1px solid #322a3d;border-radius:10px;padding:10px;font:12px/1.5 ui-monospace,monospace;resize:vertical"></textarea>'
         + '<div class="vsw" style="margin-top:10px"><button id="g-parse">解析</button></div></div>'
+        + '<div id="g-prog" class="p-note" style="padding-top:8px;min-height:18px"></div>'
         + '<input type="file" id="g-file" accept=".json,application/json" hidden></div></div>'
       bindGachaImport()
       return
@@ -635,9 +636,54 @@
     if (parse) parse.addEventListener('click', () => gachaImport(($('#g-text') && $('#g-text').value) || ''))
   }
 
+  async function gachaFromLink (text) {
+    const g = G()
+    if (!g) return
+    let src
+    try { src = new URL(text) } catch (e) { return toast('这不像一条链接', true) }
+    const isSr = /hkrpg/.test(src.hostname)
+    const types = isSr ? [11, 12, 1] : [301, 302, 200, 500]
+    const prog = $('#g-prog')
+    const setp = (t) => { if (prog) prog.textContent = t }
+    const all = []
+    try {
+      for (const t of types) {
+        let end = '0'
+        let pages = 0
+        let got = 0
+        while (pages < 400) {
+          const u = '/api/gacha?url=' + encodeURIComponent(text) + '&type=' + t + '&end_id=' + end
+          const r = await fetch(u)
+          const j = await r.json().catch(() => null)
+          if (!j) throw new Error('接口返回的不是 JSON')
+          if (j.error) throw new Error(j.error)
+          if (j.retcode !== 0) throw new Error((j.message || '') + ' (' + j.retcode + ')')
+          const list = (j.data && j.data.list) || []
+          if (!list.length) break
+          list.forEach((x) => { x.gacha_type = String(t); all.push(x) })
+          got += list.length
+          pages++
+          end = list[list.length - 1].id
+          const lbl = { 301: '角色', 302: '武器', 200: '常驻', 500: '集录', 11: '角色', 12: '光锥', 1: '常驻' }[t] || t
+          setp(lbl + '：已抓 ' + got + ' 条')
+          if (list.length < 20) break
+        }
+      }
+    } catch (e) {
+      const msg = String((e && e.message) || e)
+      const expired = /authkey|timeout|-101|-100|100\b/.test(msg)
+      setp('')
+      return toast(expired ? '链接过期了，从游戏里重新复制一条' : '抓取失败：' + msg.slice(0, 40), true)
+    }
+    setp('')
+    if (!all.length) return toast('这条链接里没有记录', true)
+    return gachaImport(JSON.stringify(all))
+  }
+
   function gachaImport (text) {
     const g = G()
     if (!g) return
+    if (/^https?:\/\//i.test(String(text || '').trim())) return gachaFromLink(String(text).trim())
     let out
     try {
       out = g.parse(text)
@@ -645,6 +691,12 @@
       return toast('JSON 读不了：' + String((e && e.message) || e).slice(0, 40), true)
     }
     if (!out || !out.count) return toast('没找到抽卡记录，检查一下文件对不对', true)
+    const api0 = A()
+    const curUid = (api0 && api0.state && api0.state.uid) || ''
+    if (curUid) {
+      if (out.gs && !out.gs.uid) out.gs.uid = String(curUid)
+      if (out.sr && !out.sr.uid) out.sr.uid = String(curUid)
+    }
     g.set({ gs: out.gs, sr: out.sr })
     gachaSave()
     gachaKind = 'detail'
