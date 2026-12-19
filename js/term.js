@@ -35,7 +35,7 @@
   }
   const toast = (m, e) => window.__uiToast(m, e)
 
-  const BUILD = '20261219i'
+  const BUILD = '20261219j'
   function mountBadge () {
     if ($('#buildTag')) return
     const d = document.createElement('div')
@@ -169,6 +169,7 @@
     const hasData = !!(st && st.selected)
     if (v === 'help') { view = 'help'; renderIndex(); return helpCard() }
     if (v === 'codex') { view = 'codex'; renderIndex(); return codexCard() }
+    if (v === 'gacha') { view = 'gacha'; renderIndex(); return gachaCard() }
     if (v === 'profile' || v === 'score' || v === 'dmg') { cardMode = v; view = 'panel'; return renderCard() }
     if (v !== 'panel') {
       renderIndex()
@@ -487,8 +488,12 @@
   // 导出：按 992 宽重新排一遍（不受卡片里等比缩放影响），等图片解码完再截
   async function saveShot () {
     const st = A() ? A().state : null
-    if (!st || !window.html2canvas) return toast('导出不可用', true)
+    if (!st) return toast('先查一个 UID', true)
     const html = window.__viewHtml(cardMode)
+    return exportShot(html, (st.selected || 'moxia') + '-' + cardMode)
+  }
+  async function exportShot (html, name) {
+    if (!window.html2canvas) return toast('导出不可用', true)
     if (!html) return toast('没有可导出的内容', true)
     toast('正在出图…')
     const box = document.createElement('div')
@@ -517,7 +522,7 @@
         width: W, height: H, windowWidth: W, windowHeight: H
       })
       const a = document.createElement('a')
-      a.download = (st.selected || 'moxia') + '-' + cardMode + '.png'
+      a.download = name + '.png'
       a.href = canvas.toDataURL('image/png')
       a.click()
       toast('图存好了')
@@ -529,11 +534,179 @@
     }
   }
 
+  /* ---------------- 抽卡记录 / 统计 ---------------- */
+  let gachaKind = 'detail'
+  let gachaPool = { gs: 'char', sr: 'char' }
+  let gachaHtml = ''
+  let gachaRestored = false
+  let gachaImportMode = false
+  const LS_GACHA = 'moxia.gacha.v1'
+
+  function G () { return window.__GACHA }
+  function gachaStore () {
+    const g = G()
+    if (!g) return null
+    if (!gachaRestored) {
+      gachaRestored = true
+      try {
+        const raw = localStorage.getItem(LS_GACHA)
+        if (raw) g.set(JSON.parse(raw))
+      } catch (e) {}
+    }
+    return g
+  }
+  function gachaSave () {
+    const g = G()
+    if (!g) return
+    try { localStorage.setItem(LS_GACHA, JSON.stringify(g.stores)) } catch (e) { toast('记录太多，本地存不下', true) }
+  }
+  function gachaPools (kind) {
+    const base = game === 'sr' ? ['char', 'weapon', 'normal'] : ['char', 'weapon', 'normal', 'mix']
+    return kind === 'stat' ? base.concat(['all']) : base
+  }
+  function gachaPoolName (k) {
+    const g = G()
+    return (g && g.POOL_NAME[game] && g.POOL_NAME[game][k]) || k
+  }
+  function gachaPoolShort (k) {
+    const isSr = game === 'sr'
+    return { char: isSr ? '角色' : '角色', weapon: isSr ? '光锥' : '武器', normal: '常驻', mix: '集录', all: '全部' }[k] || k
+  }
+
+  function gachaCard () {
+    const host = ensureCardHost()
+    if (!host) return
+    window.__shellOwnsCard = true
+    const g = gachaStore()
+    if (!g) { toast('抽卡模块还没加载好，刷新一下', true); return }
+    const isSr = game === 'sr'
+    const head = '<div class="card"><div class="ch"><div class="mark"><span>✦</span></div>'
+      + '<div><div class="t">' + (isSr ? '跃迁统计' : '抽卡统计') + '</div>'
+      + '<div class="en">WISH ANALYTICS' + (isSr ? ' · STAR RAIL' : ' · GENSHIN') + '</div></div></div>'
+
+    if (gachaImportMode || !g.has(game)) {
+      const note = g.has(isSr ? 'gs' : 'sr')
+        ? '<p class="p-note">' + (isSr ? '原神' : '星铁') + '那边已经有记录，切一下游戏就能看。</p>'
+        : ''
+      host.innerHTML = head + '<div class="cb">'
+        + '<p class="p-note" style="padding:2px 0 12px">支持 UIGF 的 JSON（v2 / v3 / v4），原神和星铁的导出文件都能直接读。用 Snap.Hutao、社区抽卡导出工具或米游社的导出功能都行。解析全在本机，记录不会上传。</p>'
+        + '<div class="vsw"><button id="g-pick">选 JSON 文件</button><button id="g-paste">粘贴文本</button></div>'
+        + note
+        + '<div id="g-pastebox" style="display:none;margin-top:12px">'
+        + '<textarea id="g-text" spellcheck="false" placeholder="把整个 JSON 粘进来，然后点解析" style="width:100%;height:150px;background:#181320;color:#d9cde8;border:1px solid #322a3d;border-radius:10px;padding:10px;font:12px/1.5 ui-monospace,monospace;resize:vertical"></textarea>'
+        + '<div class="vsw" style="margin-top:10px"><button id="g-parse">解析</button></div></div>'
+        + '<input type="file" id="g-file" accept=".json,application/json" hidden></div></div>'
+      bindGachaImport()
+      return
+    }
+
+    const pools = gachaPools(gachaKind)
+    if (pools.indexOf(gachaPool[game]) < 0) gachaPool[game] = 'char'
+    const kindRow = '<div class="vsw" data-row="gkind">'
+      + '<button data-k="detail"' + (gachaKind === 'detail' ? ' class="on"' : '') + '>记录</button>'
+      + '<button data-k="stat"' + (gachaKind === 'stat' ? ' class="on"' : '') + '>统计</button></div>'
+    const poolRow = '<div class="vsw" data-row="gpool" style="margin-top:8px">'
+      + pools.map((k) => '<button data-k="' + k + '"' + (gachaPool[game] === k ? ' class="on"' : '') + '>'
+        + gachaPoolShort(k) + '</button>').join('') + '</div>'
+    host.innerHTML = head + '<div class="cb">' + kindRow + poolRow
+      + '<div class="p-frame" id="p-frame"></div>'
+      + '<div class="p-fbar"><button id="g-save">存图 PNG</button><button id="g-import">换一份记录</button><button id="g-clear">清空</button></div></div></div>'
+    gachaRender()
+  }
+
+  function bindGachaImport () {
+    const pick = $('#g-pick'), file = $('#g-file'), paste = $('#g-paste')
+    if (pick && file) {
+      pick.addEventListener('click', () => file.click())
+      file.addEventListener('change', () => {
+        const f = file.files && file.files[0]
+        if (!f) return
+        const rd = new FileReader()
+        rd.onload = () => gachaImport(String(rd.result || ''))
+        rd.onerror = () => toast('这个文件读不出来', true)
+        rd.readAsText(f)
+      })
+    }
+    if (paste) paste.addEventListener('click', () => {
+      const box = $('#g-pastebox')
+      if (box) box.style.display = box.style.display === 'none' ? '' : 'none'
+    })
+    const parse = $('#g-parse')
+    if (parse) parse.addEventListener('click', () => gachaImport(($('#g-text') && $('#g-text').value) || ''))
+  }
+
+  function gachaImport (text) {
+    const g = G()
+    if (!g) return
+    let out
+    try {
+      out = g.parse(text)
+    } catch (e) {
+      return toast('JSON 读不了：' + String((e && e.message) || e).slice(0, 40), true)
+    }
+    if (!out || !out.count) return toast('没找到抽卡记录，检查一下文件对不对', true)
+    g.set({ gs: out.gs, sr: out.sr })
+    gachaSave()
+    gachaKind = 'detail'
+    gachaImportMode = false
+    gachaPool[game] = 'char'
+    const other = game === 'sr' ? 'gs' : 'sr'
+    const label = game === 'sr' ? '星铁' : '原神'
+    if (!g.has(game) && g.has(other)) {
+      toast('读到 ' + out.count + ' 条，不过都是' + (other === 'sr' ? '星铁' : '原神') + '的记录')
+      return gachaCard()
+    }
+    toast('读到 ' + out.count + ' 条 ' + label + '记录')
+    gachaRender()
+  }
+
+  async function gachaRender () {
+    const g = G()
+    const host = $('#p-frame')
+    if (!g || !host) return
+    const pool = gachaPool[game]
+    gachaHtml = ''
+    host.innerHTML = '<div class="p-note">正在算…</div>'
+    try {
+      const api = A()
+      const pl = (api && api.state && api.state.player) || null
+      const over = pl ? { name: pl.nickname || '', uid: pl.uid || '' } : null
+      const html = gachaKind === 'stat'
+        ? await g.statHtml(g.stores[game], game, pool, over)
+        : await g.detailHtml(g.stores[game], game, pool, over)
+      gachaHtml = html
+      host.innerHTML = ''
+      frameMount(host, html, gachaPoolName(pool))
+    } catch (e) {
+      host.innerHTML = '<div class="p-note">' + esc(String((e && e.message) || e)) + '</div>'
+    }
+  }
+
+  async function saveGacha () {
+    if (!gachaHtml) return toast('图还没画好', true)
+    return exportShot(gachaHtml, 'gacha-' + game + '-' + gachaPool[game] + '-' + gachaKind)
+  }
+
   function bind () {
     ensureCardHost()
     // 卡片里的三键 / 头像条：事件委托，重画多少次都有效
     const cardBox = $('#result')
     if (cardBox) cardBox.addEventListener('click', (ev) => {
+      const gb = ev.target.closest('.vsw[data-row] button')
+      if (gb) {
+        const row = gb.closest('.vsw').dataset.row
+        if (row === 'gkind') { gachaKind = gb.dataset.k; return gachaRender() }
+        if (row === 'gpool') { gachaPool[game] = gb.dataset.k; return gachaRender() }
+      }
+      if (ev.target.closest('#g-save')) return saveGacha()
+      if (ev.target.closest('#g-import')) { gachaImportMode = true; return gachaCard() }
+      if (ev.target.closest('#g-clear')) {
+        const g = G()
+        gachaImportMode = false
+        if (g) { g.clear(); try { localStorage.removeItem(LS_GACHA) } catch (e) {} }
+        toast(记录清掉了)
+        return gachaCard()
+      }
       const vb = ev.target.closest('.vsw button')
       if (vb) {
         const k = vb.dataset.v
