@@ -35,6 +35,26 @@
   }
   const toast = (m, e) => window.__uiToast(m, e)
 
+  const BUILD = '20261219f'
+  function mountBadge () {
+    if ($('#buildTag')) return
+    const d = document.createElement('div')
+    d.id = 'buildTag'
+    d.textContent = 'BUILD ' + BUILD
+    d.style.cssText = 'position:fixed;left:10px;bottom:8px;z-index:9;font:10px/1 ui-monospace,monospace;letter-spacing:.5px;color:#8b8378;opacity:.75;pointer-events:none'
+    document.body.appendChild(d)
+  }
+  // 任何未捕获的异常都摆到明面上，别再静默空白
+  window.addEventListener('error', (ev) => {
+    try {
+      const d = document.createElement('div')
+      d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:26px;z-index:99;background:#3a1e20;color:#ffd9d4;padding:8px 10px;border-radius:6px;font:11px/1.5 ui-monospace,monospace;white-space:pre-wrap'
+      d.textContent = 'JS ERROR: ' + (ev.message || '未知错误') + ' @' + (ev.filename || '').split('/').pop() + ':' + (ev.lineno || 0)
+      document.body.appendChild(d)
+      setTimeout(() => d.remove(), 20000)
+    } catch (e) {}
+  })
+
   /* ---------------- 结果区骨架 ---------------- */
   function ensureCardHost () {
     const box = $('#result')
@@ -219,6 +239,43 @@
       </div></div>`
   }
 
+  function diagCard () {
+    const st = A() ? A().state : null
+    const host = ensureCardHost()
+    if (!host) return
+    const info = {
+      build: BUILD,
+      game: game,
+      view: view,
+      cardMode: cardMode,
+      uid: (st && st.uid) || '',
+      entries: st ? (st.entries || []).length : -1,
+      selected: (st && st.selected) || '',
+      hasPlayer: !!(st && st.player),
+      diag: st ? st.diag : null
+    }
+    let box = $('#diagBox')
+    if (!box) {
+      box = document.createElement('div')
+      box.id = 'diagBox'
+      box.style.cssText = 'margin-top:12px;padding:10px 12px;border:1px solid #d8cfc2;border-radius:8px;background:#faf7f1;'
+      host.parentNode.appendChild(box)
+    }
+    const txt = JSON.stringify(info, null, 1)
+    box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'
+      + '<span style="font:11px/1.4 ui-monospace,monospace;color:#8b8378">DIAGNOSTICS / 自检</span>'
+      + '<button id="diagCopy" style="font:11px/1 ui-monospace,monospace;padding:4px 8px;border:1px solid #d8cfc2;border-radius:5px;background:#fff;color:#6b6157">复制</button></div>'
+      + '<pre style="white-space:pre-wrap;word-break:break-all;font:11px/1.55 ui-monospace,monospace;color:#4b433a;margin:0">'
+      + esc(txt) + '</pre>'
+    const cp = $('#diagCopy')
+    if (cp) cp.onclick = () => {
+      const done = () => toast('自检信息已复制')
+      try { navigator.clipboard.writeText(txt).then(done, () => toast('复制失败，请手动选中', true)) }
+      catch (e) { toast('复制失败，请手动选中', true) }
+    }
+  }
+  window.__diag = diagCard
+
   /* ---------------- 查询 ---------------- */
   async function query (u) {
     const api = A()
@@ -259,6 +316,7 @@
     } finally {
       busy = false
       if (btn) { btn.disabled = false; btn.textContent = '查询' }
+      setTimeout(diagCard, 400)  // 临时：每查一次就挂自检块，方便定位问题
     }
   }
 
@@ -494,6 +552,7 @@
 
     window.__shellOwnsCard = true
 
+    mountBadge()
     renderChips()
     renderNamecard()
     renderIndex()

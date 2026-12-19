@@ -42,7 +42,7 @@ const PROP_MAP = {
 const EQUIP_POS = { EQUIP_BRACER: 1, EQUIP_NECKLACE: 2, EQUIP_SHOES: 3, EQUIP_RING: 4, EQUIP_DRESS: 5 }
 
 const DATA = { chars: {}, artifact: { sets: {}, parts: {} }, arti: null, weapons: {}, artiSetId: {}, charMeta: {}, weaponDesc: {}, srChars: {}, srArtifact: { sets: {} }, srArti: null }
-const state = { game: 'gs', uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, tplProfile: null, tplDmg: null, view: 'native', busy: false, enemyLv: 103, enemyRes: 10, fetchedAt: 0, player: null, proxyTip: '' }
+const state = { game: 'gs', diag: { tries: [] }, uid: '', entries: [], selected: null, zoom: 1, frameH: 1200, tpl: null, tplProfile: null, tplDmg: null, view: 'native', busy: false, enemyLv: 103, enemyRes: 10, fetchedAt: 0, player: null, proxyTip: '' }
 
 /* ---------------- 星铁（sr） ---------------- */
 // mihomo 的遗器词条 type 带 Base 后缀，两种写法都要覆盖，漏一个整件遗器会被跳过
@@ -193,15 +193,20 @@ function customProxy () {
 
 async function fetchEnka (uid) {
   for (const url of proxyUrls(uid)) {
+    const t0 = Date.now()
     try {
       const ctrl = new AbortController()
       const timer = setTimeout(() => ctrl.abort(), 15000)
       const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' })
       clearTimeout(timer)
-      if (!res.ok) continue
+      if (!res.ok) { state.diag.tries.push({ url, status: res.status, ms: Date.now() - t0 }); continue }
       const json = await res.json()
-      if (json && (json.avatarInfoList || json.playerInfo)) return json
-    } catch (e) { /* 换下一条通道 */ }
+      const ok = !!(json && (json.avatarInfoList || json.playerInfo))
+      state.diag.tries.push({ url, status: res.status, ok, keys: Object.keys(json || {}).slice(0, 6), ms: Date.now() - t0 })
+      if (ok) return json
+    } catch (e) {
+      state.diag.tries.push({ url, err: String((e && e.message) || e), ms: Date.now() - t0 })
+    }
   }
   throw new Error('接口不可达')
 }
@@ -212,6 +217,7 @@ async function queryUid (uid = ($('#uid-input').value || '').trim()) {
     return
   }
   if (state.busy) return
+  state.diag = { tries: [] }
   state.busy = true
   const btn = $('#btn-query')
   btn.disabled = true
@@ -233,6 +239,9 @@ async function queryUid (uid = ($('#uid-input').value || '').trim()) {
     }
     state.uid = uid
     state.fetchedAt = Date.now()
+    state.diag.entries = parsed.entries.length
+    state.diag.nickname = parsed.nickname
+    state.diag.hasPlayer = !!parsed.player
     state.entries = parsed.entries
     state.selected = parsed.entries[0].char.name
     setStatus('ok', `${parsed.nickname || '旅行者'} · Lv.${parsed.level || '?'} · ${parsed.entries.length} 角色`)
@@ -240,6 +249,7 @@ async function queryUid (uid = ($('#uid-input').value || '').trim()) {
     renderMyRoster()
     selectEntry(state.selected)
   } catch (e) {
+    state.diag.error = String((e && e.message) || e)
     setStatus('err', '接口不可达')
     toast('拉取失败：接口暂时不可达，可稍后重试', true)
   } finally {
@@ -365,15 +375,20 @@ async function fetchSr (uid) {
     `https://api.mihomo.me/sr_info_parsed/${uid}?lang=chs`
   ].filter(Boolean)
   for (const url of urls) {
+    const t0 = Date.now()
     try {
       const ctrl = new AbortController()
       const timer = setTimeout(() => ctrl.abort(), 25000)
       const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' })
       clearTimeout(timer)
-      if (!res.ok) continue
+      if (!res.ok) { state.diag.tries.push({ url, status: res.status, ms: Date.now() - t0 }); continue }
       const json = await res.json()
-      if (json && (json.player || json.characters)) return json
-    } catch (e) { /* 下一条通道 */ }
+      const ok = !!(json && (json.player || json.characters))
+      state.diag.tries.push({ url, status: res.status, ok, keys: Object.keys(json || {}).slice(0, 6), ms: Date.now() - t0 })
+      if (ok) return json
+    } catch (e) {
+      state.diag.tries.push({ url, err: String((e && e.message) || e), ms: Date.now() - t0 })
+    }
   }
   throw new Error('接口不可达')
 }
@@ -1583,6 +1598,9 @@ function bindEvent () {
     }
     const parsed = parsePlayer(payload)
     if (!parsed.entries.length) { toast('没有可解析的角色', true); return }
+    state.diag.entries = parsed.entries.length
+    state.diag.nickname = parsed.nickname
+    state.diag.hasPlayer = !!parsed.player
     state.entries = parsed.entries
     state.selected = parsed.entries[0].char.name
     state.uid = payload.uid || state.uid
