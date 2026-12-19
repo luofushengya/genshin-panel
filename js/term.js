@@ -35,7 +35,7 @@
   }
   const toast = (m, e) => window.__uiToast(m, e)
 
-  const BUILD = '20261219m'
+  const BUILD = '20261219n'
   function mountBadge () {
     if ($('#buildTag')) return
     const d = document.createElement('div')

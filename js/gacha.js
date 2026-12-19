@@ -587,6 +587,7 @@
     + 'body{background:transparent!important}'
     + '</style>'
   function fixHtml (html) {
+    html = html.replace(/assets\/\//g, 'assets/')
     var base = new URL('.', location.href).href
     html = html.replace(/<head([^>]*)>/, function (m, attrs) { return '<head' + attrs + '><base href="' + base + '">' })
     html = html.replace(/<\/head>/, EXTRA_CSS + '</head>')
@@ -605,7 +606,7 @@
       banner: over.banner || '',
       face: face,
       qFace: face,
-      name: over.name || (game === 'sr' ? '开拓者' : '旅行者'),
+      name: String(over.name || (game === 'sr' ? '开拓者' : '旅行者')).replace(/[<>]/g, ''),
       uid: over.uid || store.uid || ''
     }
   }
@@ -622,6 +623,7 @@
           sys: { scale: 'style="transform:scale(1.4);transform-origin:0 0;width:714px"' },
           uid: store.uid || '',
           game: game,
+          bodyClass: '',
           type: key === 'weapon' ? 'weapon' : 'char',
           poolName: POOL_NAME[game][key] || '',
           face: faceData(store, game, over),
@@ -632,7 +634,7 @@
           nameWidth: key === 'weapon' ? 110 : 90,
           max: key === 'weapon' ? 80 : 90
         }
-        return fixHtml(template.render(tpl, data))
+        return fixHtml(template.render(tpl, data, { escape: false }))
       })
     })
   }
@@ -649,6 +651,7 @@
           sys: { scale: 'style="transform:scale(1.4);transform-origin:0 0;width:714px"' },
           uid: store.uid || '',
           game: game,
+          bodyClass: '',
           poolName: POOL_NAME[game][key] || '',
           face: faceData(store, game, over),
           elem: game === 'sr' ? 'sr' : 'hydro',
@@ -656,7 +659,7 @@
           statMap: TOT_MAP[game],
           keyMap: KEY_MAP[game]
         }
-        return fixHtml(template.render(tpl, data))
+        return fixHtml(template.render(tpl, data, { escape: false }))
       })
     })
   }
