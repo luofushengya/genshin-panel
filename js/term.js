@@ -35,7 +35,7 @@
   }
   const toast = (m, e) => window.__uiToast(m, e)
 
-  const BUILD = '20261219h'
+  const BUILD = '20261219i'
   function mountBadge () {
     if ($('#buildTag')) return
     const d = document.createElement('div')
@@ -336,7 +336,7 @@
     } finally {
       busy = false
       if (btn) { btn.disabled = false; btn.textContent = '查询' }
-      setTimeout(diagCard, 400)  // 临时：每查一次就挂自检块，方便定位问题
+      if (/[?&]diag/.test(location.search)) setTimeout(diagCard, 400)
     }
   }
 
@@ -572,7 +572,6 @@
 
     window.__shellOwnsCard = true
 
-    mountBadge()
     renderChips()
     renderNamecard()
     renderIndex()

@@ -505,8 +505,9 @@ function buildProfileSr (e) {
   trees.slice(5, 8).forEach((t) => {
     treeData.push(walk(t).map((x) => ({ img: icon(x.icon), value: x.level })))
   })
-  const splash = (state.game === 'sr' ? 'assets/meta-sr/' : 'assets/meta-gs/') + 'character/' +
-    encodeURIComponent(c.name) + '/imgs/splash.webp'
+  // 模板里统一由 _imgUrl() 补 assets/ 前缀，这里不能再带；名字保持原文，
+  // 由 buildViewHtml 那一步按路径分段做一次编码（预先编码会被二次编码成 %25…）
+  const splash = (state.game === 'sr' ? 'meta-sr/' : 'meta-gs/') + 'character/' + c.name + '/imgs/splash.webp'
   imgs.splash = splash
   const lc = raw.light_cone || {}
   const weapon = {
@@ -578,7 +579,7 @@ function buildProfileSr (e) {
   }
   const profile = {
     isProfile: true, game: 'sr', isGs: false, isSr: true, id: c.id, name: c.name,
-    uid: state.uid, elem: c.elem, path: c.weapon || '',
+    uid: state.uid, elem: c.elem, path: c.weapon || '', costumeSplash: splash,
     level: e.level, cons: e.cons, exCons: false,
     char, weapon, attr, talent,
     imgs, treeData, hsr_paths: c.weapon || '',
