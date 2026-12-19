@@ -246,6 +246,9 @@
       window.__SPLASH_LIST = (st.entries || []).map((x) => encodeURI(`assets/meta-${(x.game || game) === 'sr' ? 'sr' : 'gs'}/character/${x.char.name}/imgs/splash.webp`))
       view = 'panel'
       renderIndex()
+      // 查询前可能停在「我的角色 / 使用说明」，此时 __onPanel 只会重画左栏，
+      // 卡片还留在骨架（读取中）。这里无条件补一次，保证结果区一定换成角色面板。
+      renderCard()
       const cur = st.selected ? api.getEntry(st.selected) : null
       if (cur) setBg(cur.char.name, (cur.game || game) === 'sr')
     } catch (e) {
